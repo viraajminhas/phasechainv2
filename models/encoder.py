@@ -1,0 +1,184 @@
+"""AST encoder wrapper for PhaseVerify.
+
+Wraps HuggingFace `ASTModel` (Audio Spectrogram Transformer) with:
+  - Long-audio support: splits audio >10.24 s into multiple AST-native windows
+    and concatenates the features back along the time axis.
+  - Frozen mode for feature extraction (no_grad inside forward).
+  - Time-only frame features: AST emits a 2D patch grid (freq x time);
+    we mean-pool across the freq dimension to get pure time-axis frames.
+  - pool_frames_to_cycles helper used by CycleAggregator to aggregate
+    frame features into per-cycle features given cycle boundaries.
+
+AST native config (microsoft/ast-finetuned-audioset-10-10-0.4593):
+  Sample rate    : 16 kHz
+  Window         : 10.24 s = 1024 mel time-steps at 100 Hz
+  Mel bins       : 128
+  Patch          : 16 x 16 with stride 10 (freq, time)
+  Patches/window : 12 freq x 101 time = 1212  (+2 special tokens at the front)
+  After freq-pool: 101 time-frames / 10.24 s ~= 9.86 Hz frame rate
+"""
+
+from __future__ import annotations
+from typing import Optional
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+from transformers import ASTModel, AutoFeatureExtractor
+
+
+class ASTEncoder(nn.Module):
+    NATIVE_SR = 16000
+    NATIVE_WINDOW_SEC = 10.24
+
+    def __init__(self, hf_id: str, cache_dir: Optional[str] = None, freeze: bool = True):
+        super().__init__()
+        self.feature_extractor = AutoFeatureExtractor.from_pretrained(hf_id, cache_dir=cache_dir)
+        self.model = ASTModel.from_pretrained(hf_id, cache_dir=cache_dir)
+        cfg = self.model.config
+
+        self.d_model = int(cfg.hidden_size)
+        self.window_samples = int(self.NATIVE_WINDOW_SEC * self.NATIVE_SR)
+        self.n_freq_patches = (cfg.num_mel_bins - cfg.patch_size) // cfg.frequency_stride + 1
+        self.n_time_patches = (cfg.max_length - cfg.patch_size) // cfg.time_stride + 1
+        # Time frame rate after our freq-pooling.
+        self.frames_per_sec = self.n_time_patches / self.NATIVE_WINDOW_SEC
+
+        if freeze:
+            self.freeze()
+
+    def freeze(self):
+        for p in self.parameters():
+            p.requires_grad = False
+        self.model.eval()
+
+    @property
+    def is_frozen(self) -> bool:
+        return not any(p.requires_grad for p in self.parameters())
+
+    def _extract(self, windows: torch.Tensor) -> torch.Tensor:
+        """[N, window_samples] -> [N, n_time_patches, D] (freq-pooled)."""
+        audio_list = [w.detach().cpu().numpy().astype(np.float32) for w in windows]
+        inputs = self.feature_extractor(
+            audio_list,
+            sampling_rate=self.NATIVE_SR,
+            return_tensors='pt',
+        )
+        input_values = inputs['input_values'].to(windows.device)
+
+        outputs = self.model(input_values=input_values)
+        feats = outputs.last_hidden_state[:, 2:, :]   # strip CLS + distillation tokens
+        # [N, n_freq*n_time, D] -> [N, n_freq, n_time, D] -> mean over freq -> [N, n_time, D]
+        feats = feats.view(-1, self.n_freq_patches, self.n_time_patches, self.d_model)
+        feats = feats.mean(dim=1)
+        return feats
+
+    def forward(self, audio: torch.Tensor) -> torch.Tensor:
+        """audio: [B, T_samples] float32 @ 16 kHz -> features [B, T_frames, D].
+
+        T_frames = n_windows * n_time_patches  where n_windows = ceil(T / 163840).
+        For 20 s audio: 2 windows -> 202 frames at ~9.86 Hz.
+        For 30 s audio: 3 windows -> 303 frames.
+        """
+        B, T = audio.shape
+        n_windows = max(1, (T + self.window_samples - 1) // self.window_samples)
+        pad_to = n_windows * self.window_samples
+        if pad_to > T:
+            audio = F.pad(audio, (0, pad_to - T), value=0.0)
+
+        windows = audio.view(B, n_windows, self.window_samples).reshape(
+            B * n_windows, self.window_samples
+        )
+
+        if self.is_frozen:
+            with torch.no_grad():
+                feats = self._extract(windows)
+        else:
+            feats = self._extract(windows)
+
+        feats = feats.view(B, n_windows, self.n_time_patches, self.d_model)
+        feats = feats.view(B, n_windows * self.n_time_patches, self.d_model)
+        return feats
+
+
+def pool_frames_to_cycles(
+    frame_features: torch.Tensor,
+    cycle_starts_sec: torch.Tensor,
+    cycle_ends_sec: torch.Tensor,
+    cycle_mask: torch.Tensor,
+    frames_per_sec: float,
+) -> torch.Tensor:
+    """Mean-pool frame features within each cycle's [start_sec, end_sec] window.
+
+    Args
+    ----
+    frame_features    : [B, T, D]
+    cycle_starts_sec  : [B, max_cycles]    (-1.0 padding ignored via mask)
+    cycle_ends_sec    : [B, max_cycles]
+    cycle_mask        : [B, max_cycles] bool (True = valid cycle)
+    frames_per_sec    : float, frame rate of frame_features
+
+    Returns
+    -------
+    cycle_features : [B, max_cycles, D]
+    """
+    B, T, D = frame_features.shape
+    max_cycles = cycle_starts_sec.shape[1]
+    cycle_features = torch.zeros(
+        B, max_cycles, D,
+        device=frame_features.device, dtype=frame_features.dtype,
+    )
+
+    starts_frames = (cycle_starts_sec * frames_per_sec).clamp(min=0, max=T - 1).long()
+    ends_frames = (cycle_ends_sec * frames_per_sec).clamp(min=1, max=T).long()
+
+    for b in range(B):
+        for c in range(max_cycles):
+            if not bool(cycle_mask[b, c]):
+                continue
+            sf = int(starts_frames[b, c])
+            ef = int(ends_frames[b, c])
+            if ef <= sf:
+                continue
+            cycle_features[b, c] = frame_features[b, sf:ef].mean(dim=0)
+
+    return cycle_features
+
+
+if __name__ == '__main__':
+    """Smoke test: encode a dummy 20-second clip + verify cycle pooling shape."""
+    import os
+    cache_dir = os.path.abspath('checkpoints/encoder_cache')
+    os.environ['HF_HOME'] = cache_dir
+
+    encoder = ASTEncoder('MIT/ast-finetuned-audioset-10-10-0.4593', cache_dir=cache_dir, freeze=True)
+    print(f'AST loaded: d_model={encoder.d_model}, frames_per_sec={encoder.frames_per_sec:.2f}')
+    print(f'  n_freq_patches={encoder.n_freq_patches}, n_time_patches={encoder.n_time_patches}')
+
+    if torch.cuda.is_available():
+        encoder.cuda()
+        device = 'cuda'
+    else:
+        device = 'cpu'
+
+    # 20s audio at 16 kHz, batch of 2
+    audio = torch.randn(2, 20 * 16000, device=device) * 0.1
+    feats = encoder(audio)
+    print(f'\nAudio shape:    {tuple(audio.shape)}')
+    print(f'Features shape: {tuple(feats.shape)}  (expect [2, 202, 768])')
+
+    # Cycle pooling test: 3 cycles in each batch element
+    starts = torch.tensor([[2.0, 5.0, 8.0, -1.0],
+                           [1.0, 4.0, 7.0, -1.0]], device=device)
+    ends = torch.tensor([[5.0, 8.0, 11.0, -1.0],
+                         [4.0, 7.0, 10.0, -1.0]], device=device)
+    mask = torch.tensor([[True, True, True, False],
+                         [True, True, True, False]], device=device)
+
+    cycle_feats = pool_frames_to_cycles(
+        feats, starts, ends, mask, frames_per_sec=encoder.frames_per_sec
+    )
+    print(f'Cycle features: {tuple(cycle_feats.shape)}  (expect [2, 4, 768])')
+    print(f'  Padded cycle norm: {cycle_feats[0, 3].norm().item():.4f}  (should be 0)')
+    print(f'  Valid cycle norm:  {cycle_feats[0, 0].norm().item():.4f}  (should be > 0)')
