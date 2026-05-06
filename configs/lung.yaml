@@ -29,6 +29,9 @@ labels:
     - crackle
     - wheeze
     - both
+  # Inverse-frequency weights normalized to mean 1.
+  # ICBHI cycle counts: 3642 / 1864 / 886 / 506 (normal / crackle / wheeze / both)
+  finding_weights: [0.28, 0.55, 1.15, 2.02]
   n_findings: 4
 
   # Recording-level disease (8-way ICBHI)
