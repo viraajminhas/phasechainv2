@@ -99,15 +99,35 @@ def _bandpass(audio: np.ndarray, sr: int, fmin: float, fmax: float, order: int =
 
 
 def _autocorr_period(env: np.ndarray, sr: int, min_hr_bpm: float, max_hr_bpm: float) -> int:
-    """Estimate the dominant period in `env` (samples) within an HR range."""
-    min_lag = max(int(60.0 / max_hr_bpm * sr), 1)
-    max_lag = int(60.0 / min_hr_bpm * sr)
-    if len(env) < 2 * max_lag:
+    """Estimate the dominant period in `env` (samples) within an HR range.
+
+    Two efficiency tricks:
+      1. Downsample envelope to 200 Hz before autocorrelation (heart-rate band
+         is well below 100 Hz, so 200 Hz suffices) -> ~80x speedup at 16 kHz input.
+      2. FFT-based autocorrelation via scipy.signal.correlate(method='fft')
+         -> O(n log n) instead of O(n^2).
+    """
+    # Downsample envelope to 200 Hz
+    target_env_sr = 200
+    if sr > target_env_sr:
+        decim = max(int(sr / target_env_sr), 1)
+        env_ds = env[::decim]
+        sr_ds = sr // decim
+    else:
+        env_ds = env
+        sr_ds = sr
+
+    min_lag = max(int(60.0 / max_hr_bpm * sr_ds), 1)
+    max_lag = int(60.0 / min_hr_bpm * sr_ds)
+    if len(env_ds) < 2 * max_lag:
         return 0
-    e = env - env.mean()
-    autocorr = np.correlate(e, e, mode='full')
+
+    e = env_ds - env_ds.mean()
+    autocorr = ss.correlate(e, e, mode='full', method='fft')
     autocorr = autocorr[len(autocorr) // 2:]
-    return int(min_lag + int(np.argmax(autocorr[min_lag:max_lag])))
+    period_lag_ds = min_lag + int(np.argmax(autocorr[min_lag:max_lag]))
+    # Convert back to original sr units
+    return int(period_lag_ds * (sr / sr_ds))
 
 
 def detect_cardiac_cycles(
