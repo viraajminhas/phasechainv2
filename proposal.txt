@@ -1,0 +1,560 @@
+================================================================
+PhaseVerify: Phase-Grounded Verifiable Reasoning for Cardiopulmonary Audio
+A BIBM 2026 Project Proposal
+================================================================
+
+Target venue: IEEE BIBM 2026 (deadline ~July 5, 2026)
+Primary track: Workshop (Health Informatics or Computational Biomedical Audio)
+Stretch: Main track. Fallback: ML4H 2026.
+Budget: 1x 24GB GPU, 8 weeks.
+
+----------------------------------------------------------------
+1. EXECUTIVE SUMMARY
+----------------------------------------------------------------
+Build a clinical audio diagnosis system that decomposes inference
+into a 4-step reasoning chain anchored to physiological cycles
+(breath / cardiac), trains a small process reward model (PRM) to
+score each step, and uses PRM-guided best-of-N + step-level
+abstention at inference.
+
+Two methodological novelties:
+(a) PhaseChain decomposition with hybrid programmatic-plus-expert
+    supervision that solves the step-label bottleneck.
+(b) AuscultPRM: first PRM in clinical audio (zero prior work
+    confirmed as of May 2026).
+
+Empirical contributions on ICBHI 2017 (respiratory) and CirCor
+DigiScope (cardiac): accuracy + calibration + interpretability
+ablations.
+
+Differentiated from StethoLM (arXiv 2603.00355) on three orthogonal
+axes: decomposition, PRM, cycle-grounding. StethoLM is an
+instruction-tuned cardiopulmonary audio LLM; PhaseVerify is a
+verifiable reasoning framework that could wrap any audio backbone.
+
+----------------------------------------------------------------
+2. PROBLEM STATEMENT
+----------------------------------------------------------------
+Clinical audio classifiers are typically end-to-end opaque:
+spectrogram in, label out. This fails on three axes:
+1. No interpretability - clinician can't see which cycle drove
+   the call.
+2. Poor calibration - confidence scores don't reflect reliability,
+   so abstention isn't usable.
+3. Step-failure attribution - when wrong, can't tell whether
+   model misread cycle structure, missed a finding, or aggregated
+   badly.
+
+PRMs (process reward models) are dominant in 2024-2025 LLM
+reasoning research. They have reached vision-language (radiology
+reports, arXiv 2510.23217) but never audio. The barrier elsewhere
+is step labels; clinical audio uniquely sidesteps this because
+physiological cycles are programmatically detectable, giving cheap
+step-level supervision for the bottleneck stages.
+
+----------------------------------------------------------------
+3. TECHNICAL APPROACH
+----------------------------------------------------------------
+
+3.1 PhaseChain decomposition (4 steps, instantiated per modality)
+
+  Step 1: Quality gate
+    Lung:  SNR > tau1, >=3 detected breath cycles
+    Heart: SNR > tau1, S1/S2 detector confidence > tau2
+    Supervision: PROGRAMMATIC
+
+  Step 2: Cycle segmentation
+    Lung:  inspiration / expiration boundaries
+    Heart: S1 / systole / S2 / diastole
+    Supervision: PROGRAMMATIC + LEARNED
+
+  Step 3: Per-cycle finding
+    Lung:  crackle / wheeze / both / normal per cycle
+    Heart: murmur present + timing per cycle
+    Supervision: EXPERT (dataset-native annotations)
+
+  Step 4: Aggregation
+    Lung:  recording-level disease class (8-way)
+    Heart: murmur present / absent / unknown
+    Supervision: EXPERT (dataset-native)
+
+  Critical observation: ICBHI 2017 ships with cycle-level
+  start/end timestamps and per-cycle crackle/wheeze labels.
+  CirCor ships with murmur timing annotations per location.
+  Steps 2-4 have ground truth for free. Step 1 is programmatic.
+  This is the unlock - no manual step labeling required.
+
+3.2 Architecture
+
+  Audio --> Frozen encoder (M2D or BEATs)
+                |
+                +-- Quality Gate (programmatic + small head)
+                |
+                +-- Cycle Segmenter (Springer HMM heart / CRNN breath)
+                |        |
+                |        v
+                |   Cycle-level embeddings [B, N_cycles, D]
+                |        |
+                +-- Cycle Aggregator (phase-aware attention)
+                |        |
+                |        v
+                |   Per-cycle finding head --> step 3 outputs
+                |        |
+                +-- Aggregation head --> step 4 diagnosis + abstention
+                         |
+                         v
+                  AuscultPRM (scores each of 4 steps)
+                         |
+                         v
+                  PRM-guided best-of-N + abstention
+
+  Encoder choice: M2D (BEATs is strong alternative). Per arXiv
+  2504.18004 benchmark, both beat domain-specialized OPERA-CT on
+  respiratory tasks. Use general-purpose foundation models frozen,
+  adapt only downstream.
+
+3.3 CycleAggregator (key novel architectural piece)
+
+  ```python
+  import torch
+  import torch.nn as nn
+
+  class CycleAggregator(nn.Module):
+      """
+      Phase-aware attention over cycle-level embeddings.
+      Key novelty: learned positional priors over phase position.
+      """
+      def __init__(self, d_model=768, n_heads=8, n_phase_bins=8):
+          super().__init__()
+          self.phase_pos_emb = nn.Embedding(n_phase_bins, d_model)
+          self.cycle_pos_emb = nn.Embedding(64, d_model)
+          self.attn = nn.MultiheadAttention(d_model, n_heads, batch_first=True)
+          self.norm1 = nn.LayerNorm(d_model)
+          self.ffn = nn.Sequential(
+              nn.Linear(d_model, 4 * d_model), nn.GELU(),
+              nn.Linear(4 * d_model, d_model)
+          )
+          self.norm2 = nn.LayerNorm(d_model)
+          self.cls = nn.Parameter(torch.randn(1, 1, d_model))
+
+      def forward(self, cycle_embs, phase_ids, cycle_mask):
+          B, N, D = cycle_embs.shape
+          phase_pe = self.phase_pos_emb(phase_ids)
+          cycle_pe = self.cycle_pos_emb(torch.arange(N, device=cycle_embs.device))
+          x = cycle_embs + phase_pe + cycle_pe.unsqueeze(0)
+          cls_tok = self.cls.expand(B, -1, -1)
+          x = torch.cat([cls_tok, x], dim=1)
+          mask = torch.cat([torch.ones(B, 1, dtype=torch.bool, device=x.device), cycle_mask], dim=1)
+          x = self.norm1(x + self.attn(x, x, x, key_padding_mask=~mask, need_weights=False)[0])
+          x = self.norm2(x + self.ffn(x))
+          return x[:, 0], x[:, 1:]  # (recording_emb, per_cycle_emb)
+  ```
+
+  Why: standard CRNN/Transformer baselines pool over time without
+  respecting cycle structure. A wheeze at end-expiration looks
+  acoustically similar to one at mid-expiration but has different
+  clinical meaning. Phase positional embedding lets the model encode
+  "where in the cycle" as a first-class signal.
+
+3.4 AuscultPRM
+
+  ```python
+  class AuscultPRM(nn.Module):
+      """
+      Scores each of 4 reasoning steps.
+      Input: (audio context, step output, prior steps).
+      Output: scalar in [0,1] per step.
+      """
+      def __init__(self, audio_dim=768, step_dim=256, n_steps=4):
+          super().__init__()
+          self.step_type_emb = nn.Embedding(n_steps, step_dim)
+          self.audio_proj   = nn.Linear(audio_dim, step_dim)
+          self.step_proj    = nn.Linear(audio_dim, step_dim)
+          self.history_proj = nn.Linear(audio_dim, step_dim)
+          self.scorer = nn.Sequential(
+              nn.Linear(4 * step_dim, 2 * step_dim), nn.GELU(),
+              nn.Linear(2 * step_dim, 1), nn.Sigmoid()
+          )
+
+      def forward(self, audio_emb, step_output_emb, history_emb, step_id):
+          a = self.audio_proj(audio_emb)
+          s = self.step_proj(step_output_emb)
+          h = self.history_proj(history_emb)
+          t = self.step_type_emb(step_id)
+          return self.scorer(torch.cat([a, s, h, t], dim=-1)).squeeze(-1)
+  ```
+
+3.5 Hybrid supervision for PRM training
+
+  ```python
+  def label_step(step_id, step_output, ground_truth, audio_features):
+      if step_id == 1:  # Quality gate
+          snr = audio_features['snr']
+          n_cycles = audio_features['n_detected_cycles']
+          gt_quality = (snr > 6.0) and (n_cycles >= 3)
+          return float(step_output.predicted_quality == gt_quality)
+
+      if step_id == 2:  # Cycle segmentation
+          iou = boundary_iou(step_output.boundaries, ground_truth.cycle_boundaries)
+          return float(iou > 0.7)
+
+      if step_id == 3:  # Per-cycle finding
+          per_cycle_acc = (step_output.cycle_labels == ground_truth.cycle_labels).mean()
+          return float(per_cycle_acc > 0.8)
+
+      if step_id == 4:  # Aggregation
+          return float(step_output.diagnosis == ground_truth.diagnosis)
+  ```
+
+  Negative training examples: sample K=8 candidate reasoning chains
+  per recording with controlled perturbations:
+    - swap cycle boundaries by +/-100ms
+    - flip per-cycle finding labels with probability p
+    - sample top-k aggregation hypotheses
+  Yields ~10K positive + ~70K negative step-output pairs per
+  dataset, no manual labeling.
+
+3.6 PRM-guided best-of-N + abstention
+
+  ```python
+  def phaseverify_inference(audio, encoder, segmenter, classifier, prm, N=8, tau=0.6):
+      audio_emb = encoder(audio)
+      chains = []
+      for _ in range(N):
+          chain = run_reasoning_chain(audio_emb, segmenter, classifier, sample=True)
+          step_scores = [prm(audio_emb, chain[i], chain[:i], step_id=i) for i in range(4)]
+          chains.append((chain, step_scores))
+
+      best_chain, best_scores = max(chains, key=lambda x: sum(x[1]))
+
+      for i, score in enumerate(best_scores):
+          if score < tau:
+              return AbstentionResult(failed_step=i, partial_chain=best_chain[:i])
+
+      return DiagnosisResult(diagnosis=best_chain[3], chain=best_chain, scores=best_scores)
+  ```
+
+----------------------------------------------------------------
+4. DATA PLAN
+----------------------------------------------------------------
+
+4.1 Datasets (all public, no IRB needed)
+
+  ICBHI 2017
+    920 recordings, 6898 cycles, 8 disease classes
+    Use: Primary respiratory
+    Access: https://bhichallenge.med.auth.gr/
+
+  CirCor DigiScope (PhysioNet 2022)
+    5272 recordings, 4 locations x patients, murmur annotations
+    Use: Primary cardiac
+    Access: https://physionet.org/content/circor-heart-sound/1.0.3/
+
+  PhysioNet/CinC 2016
+    ~3000 heart sounds
+    Use: Cardiac transfer eval
+    Access: https://physionet.org/content/challenge-2016/1.0.0/
+
+  SPRSound
+    2683 pediatric respiratory
+    Use: Respiratory transfer eval
+    Access: https://github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound
+
+  Skip Coswara/COUGHVID - crowdsourced cough corpora, don't fit
+  cycle-grounded reasoning frame as cleanly.
+
+4.2 Preprocessing
+
+  TARGET_SR = 16000  # M2D and BEATs both use 16kHz
+  WINDOW_SEC = 30    # max recording length; longer -> split with overlap
+  N_MELS = 128
+
+  Bandpass filtering:
+    heart: 50-2000 Hz
+    lung:  100-2000 Hz
+  Normalize to -20 dB RMS.
+  Pad or trim to WINDOW_SEC * TARGET_SR samples.
+
+4.3 Step-label generation
+
+  Run-once script materializes all step labels to disk.
+  For each record:
+    audio = preprocess(record.wav)
+    cycles_pred = cycle_segment(audio, record.modality)
+    cycles_gt   = record.cycle_annotations  # ICBHI/CirCor native
+
+    step_labels = {
+      'step1': quality_label(audio, cycles_pred),
+      'step2': segmentation_label(cycles_pred, cycles_gt),
+      'step3': per_cycle_finding_labels(record.cycle_findings),
+      'step4': record.recording_label,
+    }
+    save_jsonl(record.id, step_labels)
+
+----------------------------------------------------------------
+5. IMPLEMENTATION
+----------------------------------------------------------------
+
+5.1 Tech stack
+  - Python 3.11, PyTorch 2.5+, HuggingFace Transformers
+  - librosa, torchaudio
+  - PyTorch Lightning
+  - wandb
+  - Springer HMM port (heartpy or custom from MATLAB ref)
+  - scikit-learn, netcal (for ECE)
+
+5.2 Repo structure
+
+  phaseverify/
+  |-- configs/
+  |     base.yaml           # encoder, dataset paths, seeds
+  |     lung.yaml           # ICBHI-specific
+  |     heart.yaml          # CirCor-specific
+  |-- data/
+  |     icbhi.py            # ICBHIDataset
+  |     circor.py           # CirCorDataset
+  |     preprocess.py       # bandpass, normalize, pad
+  |     cycle_segment.py    # Springer HMM + breath CNN
+  |     build_step_labels.py
+  |     dataloaders.py
+  |-- models/
+  |     encoder.py          # M2D / BEATs wrapper (frozen)
+  |     cycle_aggregator.py # CycleAggregator (3.3)
+  |     heads.py            # quality, finding, diagnosis heads
+  |     prm.py              # AuscultPRM (3.4)
+  |-- training/
+  |     train_classifier.py # joint training of pipeline (steps 1-4)
+  |     train_prm.py        # PRM training on hybrid step labels
+  |     perturbations.py    # negative-sample generators for PRM
+  |-- inference/
+  |     reasoning_chain.py  # forward pass through 4 steps
+  |     best_of_n.py        # PRM-guided sampling
+  |     abstention.py
+  |-- eval/
+  |     icbhi_score.py      # official ICBHI score (Sp+Se)/2
+  |     circor_score.py     # weighted accuracy + outcome cost
+  |     calibration.py      # ECE, Brier, abstention coverage
+  |     per_step_error.py   # which step failed, %
+  |     ablations.py        # remove PhaseChain, remove PRM, etc.
+  |-- scripts/
+  |     01_download_data.sh
+  |     02_build_step_labels.py
+  |     03_train_pipeline.py
+  |     04_train_prm.py
+  |     05_eval.py
+  |     06_make_figures.py
+  |-- requirements.txt
+
+5.3 Headline training script (skeleton)
+
+  ```python
+  # training/train_classifier.py
+  import lightning as L
+
+  class PhaseVerifyPipeline(L.LightningModule):
+      def __init__(self, cfg):
+          super().__init__()
+          self.encoder = load_frozen_encoder(cfg.encoder)
+          self.aggregator = CycleAggregator(d_model=cfg.d_model)
+          self.quality_head = nn.Linear(cfg.d_model, 2)
+          self.finding_head = nn.Linear(cfg.d_model, cfg.n_findings)
+          self.diagnosis_head = nn.Linear(cfg.d_model, cfg.n_diagnoses + 1)  # +1 abstain
+          self.cfg = cfg
+
+      def training_step(self, batch, _):
+          with torch.no_grad():
+              frame_embs = self.encoder(batch['audio'])  # [B, T, D]
+          cycle_embs = pool_to_cycles(frame_embs, batch['cycle_boundaries'])
+          rec_emb, per_cycle_emb = self.aggregator(cycle_embs, batch['phase_ids'], batch['mask'])
+
+          loss_q = F.cross_entropy(self.quality_head(rec_emb), batch['quality'])
+          loss_f = F.cross_entropy(
+              self.finding_head(per_cycle_emb).flatten(0,1),
+              batch['cycle_findings'].flatten(),
+              ignore_index=-100
+          )
+          loss_d = F.cross_entropy(self.diagnosis_head(rec_emb), batch['diagnosis'])
+          loss = loss_q + loss_f + loss_d
+          return loss
+
+      def configure_optimizers(self):
+          return torch.optim.AdamW(
+              [p for p in self.parameters() if p.requires_grad],
+              lr=self.cfg.lr, weight_decay=0.01
+          )
+  ```
+
+----------------------------------------------------------------
+6. TRAINING PLAN
+----------------------------------------------------------------
+
+Phase A - Pipeline (weeks 3-4)
+  - Joint training of cycle aggregator + heads with multi-task
+    loss (quality + per-cycle finding + diagnosis).
+  - Frozen M2D encoder; ~5M trainable params total.
+  - Fits in 24GB at batch 16.
+  - AdamW, lr=3e-4, 50 epochs, cosine decay.
+  - Train independently on ICBHI and CirCor (two checkpoints).
+
+Phase B - PRM (week 5)
+  - Generate 8 perturbed candidate chains per training recording
+    -> ~80K (chain, label) pairs per dataset.
+  - Train PRM with binary cross-entropy per step, balanced sampling.
+  - AdamW, lr=1e-4, 20 epochs.
+
+Phase C - Inference & calibration (week 6)
+  - PRM-guided best-of-N (N=8) on validation.
+  - Sweep abstention threshold tau in [0.3, 0.9].
+  - Calibrate diagnosis head with temperature scaling.
+
+----------------------------------------------------------------
+7. EVALUATION PLAN
+----------------------------------------------------------------
+
+7.1 Headline numbers
+
+  ICBHI 2017
+    Primary: Official ICBHI score = (Sp + Se) / 2, 4-class
+    Baselines: Patch-Mix CL (Interspeech 2023), BTS (Interspeech
+               2024), LungAdapter (Interspeech 2024), M2D linear-probe
+
+  CirCor
+    Primary: Weighted murmur accuracy + outcome cost (PhysioNet 2022)
+    Baselines: Top-3 PhysioNet 2022 entries, BEATs linear-probe
+
+7.2 Calibration & abstention (differentiating story)
+  - ECE at 15 bins
+  - Brier score on diagnosis distribution
+  - Coverage-accuracy curve
+
+7.3 Per-step error attribution (interpretability story)
+  - For each abstained example, log which step PRM caught.
+  - Confusion-style matrix: step caught vs ground-truth failure mode.
+
+7.4 Ablations
+  1. Remove cycle aggregator -> flat attention over frame embeddings
+  2. Remove phase positional embedding (keep cycle pos only)
+  3. Remove PRM -> raw model confidence for abstention
+  4. PRM with expert-only labels (no programmatic) -> quantify
+     hybrid supervision gain
+  5. Vary N in best-of-N (1, 4, 8, 16)
+  6. Frozen vs LoRA encoder
+
+7.5 Multimodal bonus (week 7, if on track)
+  - CirCor recordings are paired across 4 auscultation locations.
+  - Build 4-location cross-attention over phase-aligned recordings.
+  - Boost CirCor numbers, claim multimodal contribution.
+  - BIBM reviewers reward multimodal heavily.
+
+----------------------------------------------------------------
+8. EIGHT-WEEK TIMELINE
+----------------------------------------------------------------
+
+Week 1: Repo skeleton; data downloads (all 4 datasets);
+        preprocessing pipeline; cycle segmentation working on
+        dev splits
+
+Week 2: Step-label generation pipeline; encoder integration
+        (M2D + BEATs); baseline linear-probe numbers
+
+Week 3: CycleAggregator + heads; joint training on ICBHI;
+        first headline ICBHI score
+
+Week 4: Same on CirCor; close gap to top-3 PhysioNet 2022
+
+Week 5: Perturbation generator + PRM training; first PRM-guided
+        best-of-N results
+
+Week 6: Calibration sweep; abstention curves; per-step error
+        attribution
+
+Week 7: All ablations; multimodal CirCor extension if on track;
+        figures
+
+Week 8: Writing (BIBM 4-page main / 6-page workshop); polish; submit
+
+Hard checkpoints:
+  - End of week 4: baseline must match or beat Patch-Mix CL on
+    ICBHI score
+  - End of week 5: PRM must work on at least one dataset
+  - If either misses, drop to backup CycleNet-only paper
+
+----------------------------------------------------------------
+9. RISK ANALYSIS
+----------------------------------------------------------------
+
+  Cycle segmenter quality limits per-cycle accuracy
+    Likelihood: Med
+    Mitigation: Springer HMM well-validated for heart (94% sens);
+                fine-tune CRNN on ICBHI native annotations for breath
+
+  PRM doesn't beat raw confidence + temperature scaling
+    Likelihood: Med
+    Mitigation: This IS the paper if PRM wins; if it doesn't, pivot
+                to CycleNet-only with multimodal angle (publishable)
+
+  8 weeks is tight
+    Likelihood: High
+    Mitigation: Workshop track is realistic primary; main is stretch
+
+  ICBHI 4-class metric saturated near ~75%
+    Likelihood: Med
+    Mitigation: Story shifts to calibration + abstention even if
+                raw accuracy ties
+
+  Encoder frozen-vs-finetune trade
+    Likelihood: Low
+    Mitigation: Ablation will resolve; LoRA fits in 24GB at batch 8
+
+  Reviewer doesn't have category for PRM in audio
+    Likelihood: Med
+    Mitigation: Frame as "verifiable clinical reasoning chain";
+                cite Med-PRM and radiology-PRM as precedent
+
+----------------------------------------------------------------
+10. DELIVERABLES FOR SUBMISSION
+----------------------------------------------------------------
+
+  - 6-page (workshop) or 8-page (main, with refs) IEEE BIBM paper
+  - Public repo with reproducibility recipe (scripts/01..06)
+  - Released phase-grounded step-label files for ICBHI + CirCor
+    (research artifact, BIBM rewards this)
+  - AuscultPRM checkpoints
+  - Calibration + per-step-error notebooks for figures
+
+----------------------------------------------------------------
+11. KEY REFERENCES
+----------------------------------------------------------------
+
+  StethoLM (Feb 2026):
+    https://arxiv.org/abs/2603.00355
+    Cardiopulmonary audio LLM. PhaseVerify is differentiated on
+    decomposition, PRM, cycle-grounding.
+
+  Audio Foundation Model Benchmark:
+    https://arxiv.org/html/2504.18004
+    Shows M2D and BEATs beat domain-specialized OPERA-CT.
+
+  Med-PRM (EMNLP 2025):
+    https://arxiv.org/html/2506.11474
+    Closest precedent: stepwise PRM in clinical text.
+
+  PRM for radiology reports (2025):
+    https://arxiv.org/html/2510.23217
+    Closest precedent: stepwise PRM in clinical multimodal.
+
+  Geometry-Aware Optimization for Respiratory Sound (2025):
+    https://www.arxiv.org/pdf/2512.22564
+
+  BIBM 2024 proceedings (DBLP):
+    https://dblp.org/db/conf/bibm/bibm2024.html
+
+  BIBM 2025 proceedings (DBLP):
+    https://dblp.org/db/conf/bibm/bibm2025.html
+
+  BIBM 2026 deadline tracker:
+    https://www.getpaperpilot.com/deadlines/bibm-2026.html
+
+================================================================
+END OF PROPOSAL
+================================================================

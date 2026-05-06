@@ -1,0 +1,75 @@
+# PhaseVerify - shared defaults
+# Loaded by every experiment; overridden by lung.yaml or heart.yaml.
+
+seed: 42
+
+paths:
+  data_raw: data_raw
+  step_labels: step_labels
+  checkpoints: checkpoints
+  logs: logs
+  figures: figures
+
+audio:
+  sample_rate: 16000      # M2D and BEATs both expect 16 kHz
+  window_sec: 30          # max recording length kept; longer -> chunk + overlap
+  hop_sec: 25             # chunk overlap when splitting
+  n_mels: 128
+  fmin: 50
+  fmax: 8000
+
+encoder:
+  name: ast                                # ast | beats | m2d
+  hf_id: MIT/ast-finetuned-audioset-10-10-0.4593
+  cache_dir: checkpoints/encoder_cache     # HF cache lives here so weights persist in Drive
+  freeze: true                             # frozen by default; LoRA ablation toggles
+  d_model: 768
+  pool_to_cycles: mean                     # mean | attention
+
+aggregator:
+  d_model: 768
+  n_heads: 8
+  ffn_mult: 4
+  dropout: 0.1
+  # n_phase_bins is per-modality (defined in lung.yaml / heart.yaml under `cycle:`)
+
+prm:
+  audio_dim: 768
+  step_dim: 256
+  n_steps: 4
+  hidden_mult: 2
+  dropout: 0.1
+
+training:
+  batch_size: 16
+  num_workers: 4
+  lr: 3.0e-4
+  weight_decay: 0.01
+  epochs: 50
+  warmup_epochs: 2
+  scheduler: cosine
+  precision: bf16-mixed   # falls back to fp16 on Ampere; fp32 on older
+  grad_clip: 1.0
+  loss_weights:
+    quality: 1.0
+    finding: 1.0
+    diagnosis: 1.0
+
+prm_training:
+  batch_size: 64
+  lr: 1.0e-4
+  weight_decay: 0.01
+  epochs: 20
+  n_perturbed_chains: 8
+  warmup_epochs: 1
+
+inference:
+  best_of_n: 8
+  abstention_tau: 0.6     # min PRM step score; below = abstain at that step
+  temperature: 1.0
+
+wandb:
+  project: phaseverify
+  entity: null            # set to your wandb username
+  mode: online            # online | offline | disabled
+  log_every_n_steps: 20

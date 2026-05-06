@@ -1,0 +1,61 @@
+# PhaseVerify - ICBHI 2017 (respiratory) overrides.
+# Usage:
+#   from omegaconf import OmegaConf
+#   cfg = OmegaConf.merge(OmegaConf.load('configs/base.yaml'),
+#                         OmegaConf.load('configs/lung.yaml'))
+
+dataset:
+  name: icbhi
+  # Pointing at the user's existing copy (outside the project tree, in another Drive location).
+  raw_dir: /content/drive/MyDrive/repshift/data/raw/icbhi/ICBHI_final_database
+  splits_file: /content/drive/MyDrive/repshift/data/raw/icbhi/ICBHI_final_database/ICBHI_challenge_train_test.txt
+  modality: lung
+
+audio:
+  bandpass: [100, 2000]   # Hz; lung sounds dominate this band
+  window_sec: 20          # ICBHI clips average ~20s
+
+cycle:
+  type: breath
+  source: native          # ICBHI ships per-cycle annotations -> use them directly
+  max_cycles: 24
+  n_phase_bins: 8         # cycle position-in-recording quantization for CycleAggregator
+  detector_ckpt: checkpoints/breath_cycle_crnn.pth   # for unlabeled inference
+
+labels:
+  # Per-cycle finding (4-way official ICBHI cycle task)
+  finding_classes:
+    - normal
+    - crackle
+    - wheeze
+    - both
+  n_findings: 4
+
+  # Recording-level disease (8-way ICBHI)
+  diagnosis_classes:
+    - healthy
+    - URTI
+    - COPD
+    - bronchiectasis
+    - bronchiolitis
+    - pneumonia
+    - LRTI
+    - asthma
+  n_diagnoses: 8
+
+quality_gate:
+  min_snr_db: 6.0
+  min_cycles_detected: 3
+
+eval:
+  primary_metric: icbhi_score      # (Sensitivity + Specificity) / 2 on 4-class
+  secondary_metrics:
+    - macro_f1_finding
+    - macro_f1_diagnosis
+    - ece
+    - brier
+  baselines:
+    - patch_mix_cl_2023
+    - bts_2024
+    - lungadapter_2024
+    - m2d_linear_probe

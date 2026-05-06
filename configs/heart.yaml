@@ -1,0 +1,67 @@
+# PhaseVerify - CirCor DigiScope (PhysioNet 2022) overrides.
+# Usage:
+#   from omegaconf import OmegaConf
+#   cfg = OmegaConf.merge(OmegaConf.load('configs/base.yaml'),
+#                         OmegaConf.load('configs/heart.yaml'))
+
+dataset:
+  name: circor
+  raw_dir: ${paths.data_raw}/circor
+  splits_file: ${paths.data_raw}/circor/training_data.csv
+  modality: heart
+
+audio:
+  bandpass: [25, 800]     # Hz; heart sounds (S1/S2 ~25-150, murmurs up to ~800)
+  window_sec: 30
+
+cycle:
+  type: cardiac
+  source: springer_hsmm   # ports of Springer 2016 HSMM segmentation
+  max_cycles: 60
+  n_phase_bins: 4         # one bin per cardiac state (S1, systole, S2, diastole)
+  states: [S1, systole, S2, diastole]
+
+labels:
+  # Per-cycle finding: murmur present + timing
+  finding_classes:
+    - none
+    - early_systolic
+    - mid_systolic
+    - late_systolic
+    - holosystolic
+    - early_diastolic
+    - mid_diastolic
+    - late_diastolic
+    - holodiastolic
+  n_findings: 9
+
+  # Recording-level murmur (PhysioNet 2022)
+  diagnosis_classes:
+    - Absent
+    - Present
+    - Unknown
+  n_diagnoses: 3
+
+quality_gate:
+  min_snr_db: 5.0
+  min_cycles_detected: 5
+
+multimodal:
+  # CirCor recordings are paired across 4 auscultation locations per patient.
+  # Used in step 31 (optional fusion extension).
+  enable: false
+  locations: [AV, PV, TV, MV]
+  fusion: cross_attention
+
+eval:
+  primary_metric: weighted_murmur_accuracy
+  secondary_metrics:
+    - outcome_cost           # PhysioNet 2022 official cost
+    - macro_f1_diagnosis
+    - ece
+    - brier
+  baselines:
+    - physionet22_top1
+    - physionet22_top2
+    - physionet22_top3
+    - beats_linear_probe
