@@ -6,6 +6,8 @@ Wraps HuggingFace `ASTModel` (Audio Spectrogram Transformer) with:
   - Frozen mode for feature extraction (no_grad inside forward).
   - Time-only frame features: AST emits a 2D patch grid (freq x time);
     we mean-pool across the freq dimension to get pure time-axis frames.
+  - Custom in-house LoRA on attention query/value (no peft dependency).
+  - SpecAugment hook on input mel features.
   - pool_frames_to_cycles helper used by CycleAggregator to aggregate
     frame features into per-cycle features given cycle boundaries.
 
@@ -19,6 +21,7 @@ AST native config (microsoft/ast-finetuned-audioset-10-10-0.4593):
 """
 
 from __future__ import annotations
+import math
 from typing import Optional
 
 import numpy as np
@@ -26,6 +29,50 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from transformers import ASTModel, AutoFeatureExtractor
+
+
+class LoRALinear(nn.Module):
+    """In-house LoRA adapter for an `nn.Linear`. Frozen base + trainable rank-r delta.
+
+    delta_W = B @ A   where A is [r, in_features] and B is [out_features, r]
+    output = base(x) + scaling * (dropout(x) @ A.T) @ B.T
+    """
+
+    def __init__(self, base_linear: nn.Linear, r: int = 8, alpha: int = 16, dropout: float = 0.0):
+        super().__init__()
+        self.base = base_linear
+        for p in self.base.parameters():
+            p.requires_grad = False
+        in_features = base_linear.in_features
+        out_features = base_linear.out_features
+        # Kaiming-style init for A; B starts at zero so initial delta = 0
+        self.lora_A = nn.Parameter(torch.randn(r, in_features) / math.sqrt(in_features))
+        self.lora_B = nn.Parameter(torch.zeros(out_features, r))
+        self.scaling = alpha / r
+        self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        base_out = self.base(x)
+        lora_out = self.dropout(x) @ self.lora_A.T
+        lora_out = lora_out @ self.lora_B.T
+        return base_out + self.scaling * lora_out
+
+
+def apply_lora_to_ast(ast_model: nn.Module, r: int, alpha: int, dropout: float) -> int:
+    """Replace query and value projections in each AST attention layer with LoRA wraps.
+
+    Returns the number of LoRA parameter tensors added (sanity check).
+    """
+    n_replaced = 0
+    # ASTModel.encoder.layer is a ModuleList of ASTLayer
+    # Each ASTLayer has .attention which has .attention containing query/key/value/output Linear projections.
+    for layer in ast_model.encoder.layer:
+        attn = layer.attention.attention
+        # Wrap query and value (standard LoRA target)
+        attn.query = LoRALinear(attn.query, r=r, alpha=alpha, dropout=dropout)
+        attn.value = LoRALinear(attn.value, r=r, alpha=alpha, dropout=dropout)
+        n_replaced += 2
+    return n_replaced
 
 
 class ASTEncoder(nn.Module):
@@ -57,23 +104,18 @@ class ASTEncoder(nn.Module):
         self.use_spec_augment = bool(use_spec_augment)
 
         if lora_r > 0:
-            # LoRA mode: encoder is wrapped with PEFT; only LoRA + base biases are trainable
-            try:
-                from peft import LoraConfig, get_peft_model
-            except ImportError as e:
-                raise ImportError(
-                    'peft not installed. Run `pip install peft>=0.13.0` to use LoRA mode.'
-                ) from e
-            lora_cfg = LoraConfig(
-                r=int(lora_r),
-                lora_alpha=int(lora_alpha),
-                target_modules=['query', 'value'],   # standard for AST attention
-                lora_dropout=float(lora_dropout),
-                bias='none',
+            # In-house LoRA: freeze base, then wrap query/value projections.
+            # Avoids peft + torchao dependency hell on Colab.
+            for p in self.model.parameters():
+                p.requires_grad = False
+            n_replaced = apply_lora_to_ast(
+                self.model, r=int(lora_r), alpha=int(lora_alpha), dropout=float(lora_dropout),
             )
-            self.model = get_peft_model(self.model, lora_cfg)
-            self.model.print_trainable_parameters()
-            # Encoder partially frozen by PEFT itself; do NOT call freeze() afterward
+            n_lora_params = sum(p.numel() for p in self.model.parameters() if p.requires_grad)
+            print(f'[LoRA] wrapped {n_replaced} attention projections; '
+                  f'{n_lora_params/1e3:.1f}K trainable encoder params')
+            # No `freeze()` call -- base is already frozen above
+            self.model.eval()
         elif freeze:
             self.freeze()
 
