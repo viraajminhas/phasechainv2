@@ -56,6 +56,8 @@ class PhaseVerifyPipeline(L.LightningModule):
             cache_dir=cfg.encoder.cache_dir,
             freeze=cfg.encoder.freeze,
         )
+        # num_layers may be absent in older base.yaml -- default to 1
+        n_layers = int(cfg.aggregator.get('num_layers', 1)) if hasattr(cfg.aggregator, 'get') else int(getattr(cfg.aggregator, 'num_layers', 1))
         self.aggregator = CycleAggregator(
             d_model=cfg.aggregator.d_model,
             n_heads=cfg.aggregator.n_heads,
@@ -63,6 +65,7 @@ class PhaseVerifyPipeline(L.LightningModule):
             max_cycles=cfg.cycle.max_cycles,
             ffn_mult=cfg.aggregator.ffn_mult,
             dropout=cfg.aggregator.dropout,
+            num_layers=n_layers,
         )
         self.heads = PhaseVerifyHeads(
             d_model=cfg.aggregator.d_model,
@@ -72,6 +75,14 @@ class PhaseVerifyPipeline(L.LightningModule):
         )
 
         self.lw = cfg.training.loss_weights
+
+        # Class-weighted finding loss (rare classes up-weighted)
+        finding_weights = getattr(cfg.labels, 'finding_weights', None)
+        if finding_weights is not None:
+            w = torch.tensor(list(finding_weights), dtype=torch.float32)
+            self.register_buffer('finding_class_weights', w)
+        else:
+            self.finding_class_weights = None
 
     # ---------------------------------------------------------------------
     # Forward
@@ -107,6 +118,7 @@ class PhaseVerifyPipeline(L.LightningModule):
             out['finding'].reshape(-1, n_find),
             batch['cycle_findings'].reshape(-1),
             ignore_index=IGNORE_INDEX,
+            weight=self.finding_class_weights if self.finding_class_weights is not None else None,
         )
         loss_d = F.cross_entropy(out['diagnosis'], batch['diagnosis'])
         return loss_q, loss_f, loss_d
@@ -212,10 +224,12 @@ def build_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor
     from lightning.pytorch.loggers import CSVLogger
 
+    monitor = str(getattr(cfg.training, 'monitor_metric', 'val/diag_acc'))
+    metric_short = monitor.replace('val/', '')
     ckpt_cb = ModelCheckpoint(
         dirpath=os.path.join(cfg.paths.checkpoints, run_name),
-        filename='epoch={epoch:02d}-val_diag={val/diag_acc:.3f}',
-        monitor='val/diag_acc',
+        filename=f'epoch={{epoch:02d}}-{metric_short}={{{monitor}:.3f}}',
+        monitor=monitor,
         mode='max',
         save_top_k=2,
         save_last=True,

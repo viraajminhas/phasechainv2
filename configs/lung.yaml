@@ -47,6 +47,19 @@ quality_gate:
   min_snr_db: 6.0
   min_cycles_detected: 3
 
+# Per-modality training overrides for the retrain (ICBHI-tuned)
+training:
+  epochs: 30                          # was 50 in base; we overfit by epoch ~10
+  loss_weights:
+    quality:   0.5                    # easy task, don't dominate
+    finding:   2.0                    # primary ICBHI task
+    diagnosis: 0.5                    # secondary; COPD-default makes it too easy
+  monitor_metric: val/finding_acc     # used by ModelCheckpoint instead of val/diag_acc
+
+aggregator:
+  num_layers: 2                       # more capacity for cycle-context modeling
+  dropout: 0.15                       # bump from 0.10 to fight overfit
+
 eval:
   primary_metric: icbhi_score      # (Sensitivity + Specificity) / 2 on 4-class
   secondary_metrics:
