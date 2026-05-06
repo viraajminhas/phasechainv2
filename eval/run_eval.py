@@ -54,6 +54,7 @@ from eval.calibration import expected_calibration_error, brier_score, temperatur
 from eval.per_step_error import (
     per_step_prm_metrics, attribution_confusion_matrix, attribution_summary,
 )
+from eval.bootstrap import bootstrap_dict_metric, fmt_ci
 
 
 # -----------------------------------------------------------------------------
@@ -201,22 +202,39 @@ def report_metrics(dataset_name: str, det: Dict, bon: Optional[Dict] = None) -> 
     if dataset_name == 'icbhi':
         sc = icbhi_score(det['finding_preds'].numpy(), det['finding_targets'].numpy())
         results['icbhi_finding'] = sc
-        print(f'  ICBHI score:       {sc["icbhi_score"]:.4f}')
-        print(f'  Sensitivity:       {sc["sensitivity"]:.4f}')
-        print(f'  Specificity:       {sc["specificity"]:.4f}')
+        # Bootstrap CIs (95%) on the cycle-level metrics
+        ci = bootstrap_dict_metric(
+            icbhi_score, det['finding_preds'].numpy(), det['finding_targets'].numpy(),
+            keys=['icbhi_score', 'sensitivity', 'specificity'],
+        )
+        results['icbhi_finding_ci'] = ci
+        print(f'  ICBHI score:       {fmt_ci(ci["icbhi_score"])}')
+        print(f'  Sensitivity:       {fmt_ci(ci["sensitivity"])}')
+        print(f'  Specificity:       {fmt_ci(ci["specificity"])}')
 
         diag = diagnosis_accuracy(det['diag_preds'].numpy(), det['diag_targets'].numpy(), n_classes=8)
         results['icbhi_diagnosis'] = diag
-        print(f'  Diagnosis acc:     {diag["accuracy"]:.4f}  macro_recall: {diag["macro_recall"]:.4f}')
+        diag_ci = bootstrap_dict_metric(
+            diagnosis_accuracy, det['diag_preds'].numpy(), det['diag_targets'].numpy(),
+            keys=['accuracy', 'macro_recall'], n_classes=8,
+        )
+        results['icbhi_diagnosis_ci'] = diag_ci
+        print(f'  Diagnosis acc:     {fmt_ci(diag_ci["accuracy"])}')
+        print(f'  Diagnosis macro:   {fmt_ci(diag_ci["macro_recall"])}')
 
     elif dataset_name == 'circor':
         sc = circor_murmur_score(det['diag_preds'].numpy(), det['diag_targets'].numpy())
         results['circor_murmur'] = sc
-        print(f'  Weighted acc:      {sc["weighted_accuracy"]:.4f}')
-        print(f'  Plain acc:         {sc["accuracy"]:.4f}')
-        print(f'  Recall (Absent):   {sc["recall_absent"]:.4f}')
-        print(f'  Recall (Present):  {sc["recall_present"]:.4f}')
-        print(f'  Recall (Unknown):  {sc["recall_unknown"]:.4f}')
+        ci = bootstrap_dict_metric(
+            circor_murmur_score, det['diag_preds'].numpy(), det['diag_targets'].numpy(),
+            keys=['weighted_accuracy', 'accuracy', 'recall_absent', 'recall_present', 'recall_unknown'],
+        )
+        results['circor_murmur_ci'] = ci
+        print(f'  Weighted acc:      {fmt_ci(ci["weighted_accuracy"])}')
+        print(f'  Plain acc:         {fmt_ci(ci["accuracy"])}')
+        print(f'  Recall (Absent):   {fmt_ci(ci["recall_absent"])}')
+        print(f'  Recall (Present):  {fmt_ci(ci["recall_present"])}')
+        print(f'  Recall (Unknown):  {fmt_ci(ci["recall_unknown"])}')
 
         cost = outcome_cost_simple(det['diag_preds'].numpy(), det['diag_targets'].numpy())
         results['circor_outcome_cost'] = cost
