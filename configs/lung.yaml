@@ -29,12 +29,10 @@ labels:
     - crackle
     - wheeze
     - both
-  # sqrt-of-inverse-frequency weights (normalized to mean 1).
-  # Less aggressive than pure inverse-freq -- keeps crackle near uniform so
-  # we don't lose sensitivity on the dominant abnormal class. v2 tried pure
-  # inverse-freq and tanked sensitivity from 0.51 -> 0.29.
-  # ICBHI cycle counts: 3642 / 1864 / 886 / 506 (normal / crackle / wheeze / both)
-  finding_weights: [0.56, 0.79, 1.14, 1.51]
+  # v4: even less aggressive than sqrt-IF. Softens the gradient toward rare
+  # classes so we don't tank sensitivity. v3 was at 0.556 with weights
+  # [0.56, 0.79, 1.14, 1.51] but sensitivity was still 0.445.
+  finding_weights: [0.70, 0.85, 1.10, 1.35]
   n_findings: 4
 
   # Recording-level disease (8-way ICBHI)
@@ -53,33 +51,32 @@ quality_gate:
   min_snr_db: 6.0
   min_cycles_detected: 3
 
-# Per-modality training overrides for v3 retrain (anti-overfit + LoRA + SpecAugment)
+# v4 retrain overrides: bigger aggregator + SupCon auxiliary + tuned hyperparams
 training:
-  epochs: 25                          # v2 best landed at epoch 8 -> we don't need 30
-  batch_size: 16
-  lr: 1.0e-4                          # lower than base 3e-4 to slow overfit
-  weight_decay: 0.05                  # stronger reg (was 0.01)
-  warmup_epochs: 3                    # was 2; longer warmup for LoRA stability
+  epochs: 20                          # v3 best was epoch 3; no need for 25+
+  batch_size: 32                      # was 16; more stable gradients
+  lr: 1.5e-4                          # slightly higher since less smoothing
+  weight_decay: 0.03                  # was 0.05; less aggressive
+  warmup_epochs: 3
   loss_weights:
-    quality:   0.3                    # de-emphasize further
-    finding:   2.5                    # primary ICBHI task
-    diagnosis: 0.2                    # COPD-default makes it too easy; minimize
-  label_smoothing: 0.1                # adds reg + improves calibration
-  use_focal: false                    # try later if needed
+    quality:   0.2                    # min weight for easy task
+    finding:   3.0                    # max focus on cycle task
+    diagnosis: 0.0                    # disable -- COPD-default makes it useless
+    supcon:    0.5                    # auxiliary contrastive on cycle embeddings (v4 new)
+  supcon_temperature: 0.1             # temp for InfoNCE-style supervised contrastive
+  label_smoothing: 0.05               # was 0.1; halve to fix v3's ECE blowup
+  use_focal: false
   monitor_metric: val/finding_acc
 
 aggregator:
-  num_layers: 2
-  dropout: 0.25                       # was 0.15; v2 still overfit so push harder
+  num_layers: 3                       # was 2; more capacity for cycle context
+  dropout: 0.20                       # was 0.25; less aggressive since more capacity
 
 encoder:
-  # LoRA on AST query/value layers. ~300K extra trainable params.
-  # Lets AST adapt for medical audio without full fine-tune (which would
-  # overfit on 539 records).
-  lora_r: 8
-  lora_alpha: 16
+  lora_r: 16                          # was 8; more adaptation capacity (~590K params)
+  lora_alpha: 32                      # scaled with r
   lora_dropout: 0.05
-  use_spec_augment: true              # standard +0.03-0.05 ICBHI bump
+  use_spec_augment: true
 
 eval:
   primary_metric: icbhi_score      # (Sensitivity + Specificity) / 2 on 4-class

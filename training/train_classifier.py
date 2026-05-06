@@ -38,6 +38,7 @@ from omegaconf import OmegaConf, DictConfig
 from models.encoder import ASTEncoder, pool_frames_to_cycles
 from models.cycle_aggregator import CycleAggregator
 from models.heads import PhaseVerifyHeads
+from models.supcon_loss import SupConLoss
 from data.dataloaders import PhaseVerifyDataModule
 
 
@@ -90,6 +91,15 @@ class PhaseVerifyPipeline(L.LightningModule):
             self.register_buffer('finding_class_weights', w)
         else:
             self.finding_class_weights = None
+
+        # SupCon auxiliary loss on per-cycle embeddings (zero by default)
+        self.supcon_weight = float(getattr(cfg.training.loss_weights, 'supcon', 0.0))
+        if self.supcon_weight > 0.0:
+            self.supcon = SupConLoss(
+                temperature=float(getattr(cfg.training, 'supcon_temperature', 0.1)),
+            )
+        else:
+            self.supcon = None
 
     # ---------------------------------------------------------------------
     # Forward
@@ -169,15 +179,28 @@ class PhaseVerifyPipeline(L.LightningModule):
     def training_step(self, batch, batch_idx):
         out = self(batch)
         loss_q, loss_f, loss_d = self._losses(out, batch)
+
+        loss_sc = torch.zeros((), device=loss_f.device)
+        if self.supcon is not None:
+            # per_cycle_emb: [B, N, D]; flatten to [B*N, D] and label-flatten
+            B, N, D = out['per_cycle_emb'].shape
+            feats = out['per_cycle_emb'].reshape(B * N, D)
+            labels = batch['cycle_findings'].reshape(B * N)
+            mask = (batch['cycle_mask'] & (batch['cycle_findings'] != IGNORE_INDEX)).reshape(B * N)
+            loss_sc = self.supcon(feats, labels, mask)
+
         loss = (self.lw.quality   * loss_q
                 + self.lw.finding   * loss_f
-                + self.lw.diagnosis * loss_d)
+                + self.lw.diagnosis * loss_d
+                + self.supcon_weight * loss_sc)
 
         bsz = batch['audio'].shape[0]
         self.log('train/loss',   loss,   on_step=True, on_epoch=True, prog_bar=True, batch_size=bsz)
         self.log('train/loss_q', loss_q, on_step=False, on_epoch=True, batch_size=bsz)
         self.log('train/loss_f', loss_f, on_step=False, on_epoch=True, batch_size=bsz)
         self.log('train/loss_d', loss_d, on_step=False, on_epoch=True, batch_size=bsz)
+        if self.supcon is not None:
+            self.log('train/loss_sc', loss_sc, on_step=False, on_epoch=True, batch_size=bsz)
 
         diag_acc, finding_acc, _ = self._accuracies(out, batch)
         self.log('train/diag_acc',    diag_acc,    on_step=False, on_epoch=True, batch_size=bsz)
