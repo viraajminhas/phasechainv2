@@ -1,0 +1,230 @@
+"""PyTorch Lightning trainer for AuscultPRM.
+
+Pipeline (assumed already trained from step 21/22) is loaded frozen and used
+only to produce the audio-context embedding `recording_emb` for each batch.
+
+For each batch we:
+    1. Run the frozen pipeline once -> recording_emb [B, D] (no grad)
+    2. Generate K perturbed chains via training/perturbations.make_training_chains
+    3. Score each chain with the trainable AuscultPRM
+    4. BCE loss on per-step labels [B, 4]
+
+K chains share the same recording_emb (the audio doesn't change across
+perturbations); only the step outputs vary. This matches what we use at
+inference time when stochastic dropout in aggregator/heads varies the chain
+output but encoder output is shared.
+
+Usage:
+    python -m training.train_prm lung  --pipeline-ckpt checkpoints/icbhi_baseline_v1/last.ckpt
+    python -m training.train_prm heart --pipeline-ckpt checkpoints/circor_baseline_v1/last.ckpt
+"""
+
+from __future__ import annotations
+import os
+import sys
+from typing import Any, Dict, Optional
+
+import torch
+import torch.nn.functional as F
+import lightning as L
+from omegaconf import OmegaConf, DictConfig
+
+from models.prm import AuscultPRM
+from training.train_classifier import PhaseVerifyPipeline, build_cfg
+from training.perturbations import make_training_chains
+from data.dataloaders import PhaseVerifyDataModule
+
+
+# -----------------------------------------------------------------------------
+# Helpers
+# -----------------------------------------------------------------------------
+
+def load_pipeline(cfg: DictConfig, ckpt_path: str) -> PhaseVerifyPipeline:
+    """Build PhaseVerifyPipeline and load state dict from a Lightning checkpoint."""
+    pipeline = PhaseVerifyPipeline(cfg)
+    state = torch.load(ckpt_path, map_location='cpu', weights_only=False)
+    sd = state['state_dict'] if 'state_dict' in state else state
+    pipeline.load_state_dict(sd, strict=True)
+    pipeline.eval()
+    for p in pipeline.parameters():
+        p.requires_grad = False
+    return pipeline
+
+
+# -----------------------------------------------------------------------------
+# Lightning module
+# -----------------------------------------------------------------------------
+
+class PRMTrainerModule(L.LightningModule):
+    def __init__(self, cfg: DictConfig, pipeline: PhaseVerifyPipeline):
+        super().__init__()
+        # Don't include the pipeline weights in our hparams (huge)
+        self.save_hyperparameters(OmegaConf.to_container(cfg, resolve=True))
+        self.cfg = cfg
+
+        # Frozen pipeline -- not a submodule we train
+        self._pipeline = pipeline                  # underscore so Lightning doesn't treat as trainable param
+        self.prm = AuscultPRM(
+            audio_dim=cfg.aggregator.d_model,
+            n_findings=cfg.labels.n_findings,
+            n_diagnoses=cfg.labels.n_diagnoses,
+            hidden_dim=int(cfg.prm.step_dim),
+            dropout=float(cfg.prm.dropout),
+        )
+
+        self.n_chains = int(cfg.prm_training.n_perturbed_chains)
+        self.n_findings = int(cfg.labels.n_findings)
+        self.n_diagnoses = int(cfg.labels.n_diagnoses)
+
+    # The frozen pipeline lives outside the module's trainable params
+    def setup(self, stage: Optional[str] = None):
+        self._pipeline.to(self.device)
+        self._pipeline.eval()
+
+    @torch.no_grad()
+    def _audio_context(self, batch):
+        """Run frozen pipeline once to get recording_emb (audio context)."""
+        out = self._pipeline(batch)
+        return out['recording_emb'].detach()
+
+    def _score_chains_and_loss(self, batch):
+        """Generate K chains, score each with PRM, return mean BCE loss + per-step diagnostics."""
+        recording_emb = self._audio_context(batch)
+        chains_with_labels = make_training_chains(
+            batch,
+            n_findings=self.n_findings,
+            n_diagnoses=self.n_diagnoses,
+            n_chains=self.n_chains,
+        )
+
+        total_loss = 0.0
+        all_scores = []
+        all_labels = []
+        for chain, labels in chains_with_labels:
+            step_emb = self.prm.encode_step_outputs(
+                quality_logits=chain['quality_logits'],
+                cycle_starts=chain['cycle_starts_sec'],
+                cycle_ends=chain['cycle_ends_sec'],
+                cycle_mask=chain['cycle_mask'],
+                pred_iou=chain['pred_iou'],
+                finding_logits=chain['finding_logits'],
+                diagnosis_logits=chain['diagnosis_logits'],
+            )
+            scores = self.prm(recording_emb, step_emb)            # [B, 4]
+            loss = F.binary_cross_entropy(scores, labels.float())
+            total_loss = total_loss + loss
+
+            all_scores.append(scores.detach())
+            all_labels.append(labels.detach())
+
+        return total_loss / len(chains_with_labels), torch.cat(all_scores, dim=0), torch.cat(all_labels, dim=0)
+
+    def training_step(self, batch, batch_idx):
+        loss, _, _ = self._score_chains_and_loss(batch)
+        bsz = batch['audio'].shape[0]
+        self.log('train/prm_loss', loss, on_step=True, on_epoch=True, prog_bar=True, batch_size=bsz)
+        return loss
+
+    def validation_step(self, batch, batch_idx):
+        loss, scores, labels = self._score_chains_and_loss(batch)
+        bsz = batch['audio'].shape[0]
+
+        self.log('val/prm_loss', loss, on_epoch=True, prog_bar=True, batch_size=bsz)
+
+        preds = (scores >= 0.5).long()
+        for i in range(4):
+            acc = (preds[:, i] == labels[:, i]).float().mean()
+            self.log(f'val/prm_step{i+1}_acc', acc, on_epoch=True, batch_size=bsz)
+
+    def configure_optimizers(self):
+        params = [p for p in self.prm.parameters() if p.requires_grad]
+        optimizer = torch.optim.AdamW(
+            params,
+            lr=float(self.cfg.prm_training.lr),
+            weight_decay=float(self.cfg.prm_training.weight_decay),
+        )
+        total_steps = max(int(self.trainer.estimated_stepping_batches), 1)
+        warmup_epochs = int(self.cfg.prm_training.warmup_epochs)
+        warmup_steps = max(int(warmup_epochs * total_steps / max(self.cfg.prm_training.epochs, 1)), 1)
+        cosine_steps = max(total_steps - warmup_steps, 1)
+
+        warmup = torch.optim.lr_scheduler.LinearLR(
+            optimizer, start_factor=0.01, end_factor=1.0, total_iters=warmup_steps,
+        )
+        cosine = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=cosine_steps,
+        )
+        scheduler = torch.optim.lr_scheduler.SequentialLR(
+            optimizer, schedulers=[warmup, cosine], milestones=[warmup_steps],
+        )
+        return {
+            'optimizer': optimizer,
+            'lr_scheduler': {'scheduler': scheduler, 'interval': 'step'},
+        }
+
+
+# -----------------------------------------------------------------------------
+# Main
+# -----------------------------------------------------------------------------
+
+def build_prm_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
+    from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor
+    from lightning.pytorch.loggers import CSVLogger
+
+    ckpt_cb = ModelCheckpoint(
+        dirpath=os.path.join(cfg.paths.checkpoints, run_name),
+        filename='epoch={epoch:02d}-prm_loss={val/prm_loss:.3f}',
+        monitor='val/prm_loss',
+        mode='min',
+        save_top_k=2,
+        save_last=True,
+        auto_insert_metric_name=False,
+    )
+    lr_cb = LearningRateMonitor(logging_interval='step')
+    logger = CSVLogger(save_dir=cfg.paths.logs, name=run_name)
+
+    return L.Trainer(
+        max_epochs=int(cfg.prm_training.epochs),
+        precision=cfg.training.precision,
+        gradient_clip_val=float(cfg.training.grad_clip),
+        log_every_n_steps=int(cfg.wandb.log_every_n_steps),
+        callbacks=[ckpt_cb, lr_cb],
+        logger=logger,
+        enable_progress_bar=True,
+        deterministic=False,
+    )
+
+
+def main(dataset: str, pipeline_ckpt: str, run_name_suffix: str = ''):
+    cfg = build_cfg(dataset)
+    L.seed_everything(int(cfg.seed), workers=True)
+
+    if not os.path.isfile(pipeline_ckpt):
+        raise FileNotFoundError(f'Pipeline checkpoint not found: {pipeline_ckpt}')
+
+    print(f'Loading pipeline checkpoint: {pipeline_ckpt}')
+    pipeline = load_pipeline(cfg, pipeline_ckpt)
+
+    dm = PhaseVerifyDataModule(
+        dataset_name=cfg.dataset.name,
+        batch_size=int(cfg.prm_training.batch_size),
+        num_workers=int(cfg.training.num_workers),
+        max_cycles=int(cfg.cycle.max_cycles),
+        n_phase_bins=int(cfg.cycle.n_phase_bins),
+    )
+    module = PRMTrainerModule(cfg, pipeline)
+
+    trainable = sum(p.numel() for p in module.parameters() if p.requires_grad)
+    total = sum(p.numel() for p in module.parameters())
+    print(f'PRM trainable params: {trainable/1e6:.2f} M (frozen pipeline: {total/1e6:.2f} M total)')
+
+    run_name = f'{cfg.dataset.name}_prm{run_name_suffix}'
+    trainer = build_prm_trainer(cfg, run_name)
+    trainer.fit(module, datamodule=dm)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 4 or sys.argv[1] not in ('lung', 'heart') or sys.argv[2] != '--pipeline-ckpt':
+        print('Usage: python -m training.train_prm {lung|heart} --pipeline-ckpt <path>')
+        sys.exit(1)
+    main(sys.argv[1], sys.argv[3])
