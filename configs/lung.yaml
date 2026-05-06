@@ -51,31 +51,32 @@ quality_gate:
   min_snr_db: 6.0
   min_cycles_detected: 3
 
-# v4 retrain overrides: bigger aggregator + SupCon auxiliary + tuned hyperparams
+# v5 retrain: back off capacity, MAX out regularization for small-data overfit fight
 training:
-  epochs: 20                          # v3 best was epoch 3; no need for 25+
-  batch_size: 32                      # was 16; more stable gradients
-  lr: 1.5e-4                          # slightly higher since less smoothing
-  weight_decay: 0.03                  # was 0.05; less aggressive
+  epochs: 30                          # more epochs but stronger reg should let it fit longer
+  batch_size: 32
+  lr: 1.0e-4                          # was 1.5e-4; lower since stronger reg
+  weight_decay: 0.10                  # was 0.03; 3x stronger
   warmup_epochs: 3
   loss_weights:
-    quality:   0.2                    # min weight for easy task
-    finding:   3.0                    # max focus on cycle task
-    diagnosis: 0.0                    # disable -- COPD-default makes it useless
-    supcon:    0.5                    # auxiliary contrastive on cycle embeddings (v4 new)
-  supcon_temperature: 0.1             # temp for InfoNCE-style supervised contrastive
-  label_smoothing: 0.05               # was 0.1; halve to fix v3's ECE blowup
+    quality:   0.2
+    finding:   2.5                    # was 3.0; allow other tasks to regularize
+    diagnosis: 0.1                    # re-enable as auxiliary (was 0.0)
+    supcon:    0.3                    # was 0.5; slight reduction
+  supcon_temperature: 0.1
+  label_smoothing: 0.05
   use_focal: false
+  mixup_alpha: 0.2                    # NEW: cycle-emb MixUp regularization
   monitor_metric: val/finding_acc
 
 aggregator:
-  num_layers: 3                       # was 2; more capacity for cycle context
-  dropout: 0.20                       # was 0.25; less aggressive since more capacity
+  num_layers: 2                       # was 3 in v4; back to 2 layers (less capacity)
+  dropout: 0.30                       # was 0.20; stronger dropout
 
 encoder:
-  lora_r: 16                          # was 8; more adaptation capacity (~590K params)
-  lora_alpha: 32                      # scaled with r
-  lora_dropout: 0.05
+  lora_r: 4                           # was 16; smaller adapter (~150K params)
+  lora_alpha: 8                       # scaled with r
+  lora_dropout: 0.10                  # was 0.05; double LoRA dropout
   use_spec_augment: true
 
 eval:

@@ -177,8 +177,30 @@ class PhaseVerifyPipeline(L.LightningModule):
     # ---------------------------------------------------------------------
 
     def training_step(self, batch, batch_idx):
-        out = self(batch)
-        loss_q, loss_f, loss_d = self._losses(out, batch)
+        # Optional MixUp on cycle embeddings for regularization (manual form: we
+        # need to forward twice -- once on the original batch, once on the
+        # permuted batch -- and mix the per-cycle embeddings before the heads).
+        # For simplicity here we mix at the *audio* level when alpha > 0; the
+        # cycle bounds stay aligned because we only mix the audio signal.
+        mixup_alpha = float(getattr(self.cfg.training, 'mixup_alpha', 0.0))
+        if mixup_alpha > 0.0 and self.training:
+            B = batch['audio'].shape[0]
+            lam = torch.distributions.Beta(mixup_alpha, mixup_alpha).sample().item()
+            lam = max(lam, 1.0 - lam)   # use larger half so labels aren't badly disrupted
+            perm = torch.randperm(B, device=batch['audio'].device)
+            mixed_batch = {**batch}
+            mixed_batch['audio'] = lam * batch['audio'] + (1 - lam) * batch['audio'][perm]
+            out = self(mixed_batch)
+            loss_q1, loss_f1, loss_d1 = self._losses(out, batch)
+            # Permuted-target component
+            perm_batch = {k: (v[perm] if torch.is_tensor(v) else v) for k, v in batch.items()}
+            loss_q2, loss_f2, loss_d2 = self._losses(out, perm_batch)
+            loss_q = lam * loss_q1 + (1 - lam) * loss_q2
+            loss_f = lam * loss_f1 + (1 - lam) * loss_f2
+            loss_d = lam * loss_d1 + (1 - lam) * loss_d2
+        else:
+            out = self(batch)
+            loss_q, loss_f, loss_d = self._losses(out, batch)
 
         loss_sc = torch.zeros((), device=loss_f.device)
         if self.supcon is not None:
