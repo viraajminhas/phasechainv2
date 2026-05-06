@@ -40,9 +40,29 @@ from data.dataloaders import PhaseVerifyDataModule
 # -----------------------------------------------------------------------------
 
 def load_pipeline(cfg: DictConfig, ckpt_path: str) -> PhaseVerifyPipeline:
-    """Build PhaseVerifyPipeline and load state dict from a Lightning checkpoint."""
-    pipeline = PhaseVerifyPipeline(cfg)
+    """Build PhaseVerifyPipeline and load state dict from a Lightning checkpoint.
+
+    Uses the architecture hyperparameters saved IN THE CHECKPOINT (encoder,
+    aggregator, cycle, labels) so the model shape matches the saved weights
+    even if the current configs/lung.yaml has been edited since training.
+    Training/PRM hyperparameters keep coming from the passed `cfg`.
+    """
     state = torch.load(ckpt_path, map_location='cpu', weights_only=False)
+
+    # Architecture-relevant fields must match the checkpoint, not the current cfg
+    arch_keys = ('encoder', 'aggregator', 'cycle', 'labels')
+    if 'hyper_parameters' in state:
+        saved = OmegaConf.create(state['hyper_parameters'])
+        cfg_dict = OmegaConf.to_container(cfg, resolve=True)
+        for k in arch_keys:
+            if k in saved:
+                cfg_dict[k] = OmegaConf.to_container(saved[k], resolve=True)
+        cfg = OmegaConf.create(cfg_dict)
+        print(f'[load_pipeline] using checkpoint architecture: '
+              f'lora_r={cfg.encoder.get("lora_r", 0)}, '
+              f'num_layers={cfg.aggregator.get("num_layers", 1)}')
+
+    pipeline = PhaseVerifyPipeline(cfg)
     sd = state['state_dict'] if 'state_dict' in state else state
     pipeline.load_state_dict(sd, strict=True)
     pipeline.eval()
