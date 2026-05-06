@@ -51,10 +51,17 @@ class PhaseVerifyPipeline(L.LightningModule):
         self.save_hyperparameters(OmegaConf.to_container(cfg, resolve=True))
         self.cfg = cfg
 
+        # LoRA + SpecAugment are optional, gated by config presence
+        lora_r = int(getattr(cfg.encoder, 'lora_r', 0))
+        use_spec_aug = bool(getattr(cfg.encoder, 'use_spec_augment', False))
         self.encoder = ASTEncoder(
             hf_id=cfg.encoder.hf_id,
             cache_dir=cfg.encoder.cache_dir,
             freeze=cfg.encoder.freeze,
+            lora_r=lora_r,
+            lora_alpha=int(getattr(cfg.encoder, 'lora_alpha', 16)),
+            lora_dropout=float(getattr(cfg.encoder, 'lora_dropout', 0.05)),
+            use_spec_augment=use_spec_aug,
         )
         # num_layers may be absent in older base.yaml -- default to 1
         n_layers = int(cfg.aggregator.get('num_layers', 1)) if hasattr(cfg.aggregator, 'get') else int(getattr(cfg.aggregator, 'num_layers', 1))
@@ -111,15 +118,35 @@ class PhaseVerifyPipeline(L.LightningModule):
     # Loss
     # ---------------------------------------------------------------------
 
+    def _focal_loss(self, logits, targets, weight=None, gamma=2.0, ignore_index=IGNORE_INDEX):
+        """Multi-class focal loss with optional class weights and ignore_index.
+
+        FL(p_t) = -alpha_t * (1 - p_t)^gamma * log(p_t)
+        """
+        ce = F.cross_entropy(logits, targets, weight=weight, ignore_index=ignore_index, reduction='none')
+        # p_t = exp(-ce)
+        p_t = torch.exp(-ce)
+        focal = ((1.0 - p_t) ** gamma) * ce
+        valid = targets != ignore_index
+        if not valid.any():
+            return focal.mean() * 0.0   # no valid items
+        return focal[valid].mean()
+
     def _losses(self, out, batch):
         loss_q = F.cross_entropy(out['quality'], batch['quality'])
         n_find = out['finding'].shape[-1]
-        loss_f = F.cross_entropy(
-            out['finding'].reshape(-1, n_find),
-            batch['cycle_findings'].reshape(-1),
-            ignore_index=IGNORE_INDEX,
-            weight=self.finding_class_weights if self.finding_class_weights is not None else None,
-        )
+        use_focal = bool(getattr(self.cfg.training, 'use_focal', False))
+        finding_logits = out['finding'].reshape(-1, n_find)
+        finding_targets = batch['cycle_findings'].reshape(-1)
+        weight = self.finding_class_weights if self.finding_class_weights is not None else None
+        if use_focal:
+            gamma = float(getattr(self.cfg.training, 'focal_gamma', 2.0))
+            loss_f = self._focal_loss(finding_logits, finding_targets, weight=weight, gamma=gamma)
+        else:
+            loss_f = F.cross_entropy(
+                finding_logits, finding_targets,
+                ignore_index=IGNORE_INDEX, weight=weight,
+            )
         loss_d = F.cross_entropy(out['diagnosis'], batch['diagnosis'])
         return loss_q, loss_f, loss_d
 

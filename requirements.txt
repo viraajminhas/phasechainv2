@@ -56,6 +56,9 @@ tqdm>=4.66.0
 rich>=13.8.0
 click>=8.1.0
 
+# --- Optional: LoRA fine-tuning of AST (gated by config flag) ---
+peft>=0.13.0
+
 # --- Optional heart-sound segmentation helpers ---
 # We will likely port Springer HSMM ourselves in step 11; scipy.signal covers
 # the DSP primitives needed (bandpass, Hilbert envelope, autocorrelation).

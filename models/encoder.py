@@ -32,7 +32,16 @@ class ASTEncoder(nn.Module):
     NATIVE_SR = 16000
     NATIVE_WINDOW_SEC = 10.24
 
-    def __init__(self, hf_id: str, cache_dir: Optional[str] = None, freeze: bool = True):
+    def __init__(
+        self,
+        hf_id: str,
+        cache_dir: Optional[str] = None,
+        freeze: bool = True,
+        lora_r: int = 0,                         # 0 = no LoRA
+        lora_alpha: int = 16,
+        lora_dropout: float = 0.05,
+        use_spec_augment: bool = False,
+    ):
         super().__init__()
         self.feature_extractor = AutoFeatureExtractor.from_pretrained(hf_id, cache_dir=cache_dir)
         self.model = ASTModel.from_pretrained(hf_id, cache_dir=cache_dir)
@@ -45,7 +54,27 @@ class ASTEncoder(nn.Module):
         # Time frame rate after our freq-pooling.
         self.frames_per_sec = self.n_time_patches / self.NATIVE_WINDOW_SEC
 
-        if freeze:
+        self.use_spec_augment = bool(use_spec_augment)
+
+        if lora_r > 0:
+            # LoRA mode: encoder is wrapped with PEFT; only LoRA + base biases are trainable
+            try:
+                from peft import LoraConfig, get_peft_model
+            except ImportError as e:
+                raise ImportError(
+                    'peft not installed. Run `pip install peft>=0.13.0` to use LoRA mode.'
+                ) from e
+            lora_cfg = LoraConfig(
+                r=int(lora_r),
+                lora_alpha=int(lora_alpha),
+                target_modules=['query', 'value'],   # standard for AST attention
+                lora_dropout=float(lora_dropout),
+                bias='none',
+            )
+            self.model = get_peft_model(self.model, lora_cfg)
+            self.model.print_trainable_parameters()
+            # Encoder partially frozen by PEFT itself; do NOT call freeze() afterward
+        elif freeze:
             self.freeze()
 
     def freeze(self):
@@ -66,6 +95,11 @@ class ASTEncoder(nn.Module):
             return_tensors='pt',
         )
         input_values = inputs['input_values'].to(windows.device)
+
+        # Optional SpecAugment on input mel features (only during training)
+        if self.use_spec_augment and self.training:
+            from models.augmentations import apply_spec_augment
+            input_values = apply_spec_augment(input_values, training=True)
 
         outputs = self.model(input_values=input_values)
         feats = outputs.last_hidden_state[:, 2:, :]   # strip CLS + distillation tokens
