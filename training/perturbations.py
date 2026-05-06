@@ -165,6 +165,61 @@ def step_labels_for_chain(
 DEFAULT_SEVERITIES = (0.0, 0.05, 0.15, 0.30, 0.50, 0.70, 0.85, 1.00)
 
 
+def make_real_training_chains(
+    pipeline,
+    batch: Dict[str, torch.Tensor],
+    n_chains: int = 8,
+) -> List[Tuple[Dict[str, torch.Tensor], torch.Tensor]]:
+    """Generate K *real* chains by running the pipeline N times with MC dropout.
+
+    Each chain has the actual failure distribution of the trained pipeline,
+    which is what the PRM sees at inference -- avoids the train/test distribution
+    mismatch of pure-synthetic chains.
+
+    Pipeline must be in eval() mode (dropout layers re-enabled by run_chain
+    when sample=True). Returns same shape as make_training_chains.
+    """
+    from inference.reasoning_chain import run_chain
+    out: List[Tuple[Dict[str, torch.Tensor], torch.Tensor]] = []
+    for _ in range(n_chains):
+        chain = run_chain(pipeline, batch, sample=True)
+        labels = step_labels_for_chain(chain, batch)
+        out.append((chain, labels))
+    return out
+
+
+def make_mixed_training_chains(
+    pipeline,
+    batch: Dict[str, torch.Tensor],
+    n_findings: int,
+    n_diagnoses: int,
+    n_chains: int = 8,
+    n_real: Optional[int] = None,
+    severities: Optional[Sequence[float]] = None,
+) -> List[Tuple[Dict[str, torch.Tensor], torch.Tensor]]:
+    """Mix of real (MC-dropout) chains and synthesized perturbations.
+
+    n_real chains come from the pipeline's actual failure distribution;
+    the remaining n_chains - n_real are synthesized at high severity to ensure
+    the PRM sees enough hard negatives even when the pipeline is mostly correct.
+
+    Default: half real, half synthesized at severities {0.5, 0.7, 0.85, 1.0}.
+    """
+    if n_real is None:
+        n_real = n_chains // 2
+    if severities is None:
+        # Use only mid-to-high severities for the synthesized half
+        severities = [0.5, 0.7, 0.85, 1.0][: max(0, n_chains - n_real)]
+
+    chains = make_real_training_chains(pipeline, batch, n_chains=n_real)
+    for sev in severities[: n_chains - n_real]:
+        chain = synthesize_chain_from_gt(batch, severity=sev,
+                                         n_findings=n_findings, n_diagnoses=n_diagnoses)
+        labels = step_labels_for_chain(chain, batch)
+        chains.append((chain, labels))
+    return chains
+
+
 def make_training_chains(
     batch: Dict[str, torch.Tensor],
     n_findings: int,

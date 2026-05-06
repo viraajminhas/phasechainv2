@@ -31,7 +31,7 @@ from omegaconf import OmegaConf, DictConfig
 
 from models.prm import AuscultPRM
 from training.train_classifier import PhaseVerifyPipeline, build_cfg
-from training.perturbations import make_training_chains
+from training.perturbations import make_training_chains, make_mixed_training_chains
 from data.dataloaders import PhaseVerifyDataModule
 
 
@@ -92,10 +92,16 @@ class PRMTrainerModule(L.LightningModule):
 
         Uses BCEWithLogitsLoss (autocast-safe) on raw logits; sigmoid is applied
         only for the diagnostic 'all_scores' tensor returned for metric logging.
+
+        Uses MIXED chains: half from the trained pipeline (MC-dropout, realistic
+        failure distribution) and half synthesized at mid-to-high severity (hard
+        negatives). Prevents the train/test distribution mismatch we saw on the
+        first PRM training run.
         """
         recording_emb = self._audio_context(batch)
-        chains_with_labels = make_training_chains(
-            batch,
+        chains_with_labels = make_mixed_training_chains(
+            pipeline=self._pipeline,
+            batch=batch,
             n_findings=self.n_findings,
             n_diagnoses=self.n_diagnoses,
             n_chains=self.n_chains,
@@ -115,7 +121,14 @@ class PRMTrainerModule(L.LightningModule):
                 diagnosis_logits=chain['diagnosis_logits'],
             )
             logits = self.prm.forward_logits(recording_emb, step_emb)   # [B, 4]
-            loss = F.binary_cross_entropy_with_logits(logits, labels.float())
+            # Per-step pos_weight balances skewed step-label distributions
+            # (step1 ~96% positives, step3 ~37%). Without this, PRM converges to
+            # "always say correct" for the high-positive steps.
+            pos_freq = labels.float().mean(dim=0).clamp(0.05, 0.95)
+            pos_weight = (1.0 - pos_freq) / pos_freq                    # [4]
+            loss = F.binary_cross_entropy_with_logits(
+                logits, labels.float(), pos_weight=pos_weight,
+            )
             total_loss = total_loss + loss
 
             all_scores.append(torch.sigmoid(logits).detach())
