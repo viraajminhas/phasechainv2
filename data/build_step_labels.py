@@ -153,6 +153,92 @@ def build_one_dataset(dataset: str, max_records: int = -1, save_npz_bundle: bool
         print(f'Bundle size: {bundle_path.stat().st_size / 1e9:.2f} GB  (Drive, persistent)')
 
 
+def rebuild_labels_only(dataset: str):
+    """Regenerate step_labels/{name}_labels.jsonl from records + cached audio.
+
+    Use this when the JSONL got truncated (e.g., by a smoke-test run with
+    max_records) but the .npy audio cache + .npz bundle are still good.
+    Skips preprocessing entirely -- reads cached audio for SNR/IoU only.
+
+    Takes ~1-2 min for ICBHI, ~5-7 min for CirCor.
+    """
+    if dataset not in ('lung', 'heart'):
+        raise ValueError(f'dataset must be lung|heart, got {dataset!r}')
+
+    base = OmegaConf.load('configs/base.yaml')
+    spec = OmegaConf.load(f'configs/{dataset}.yaml')
+    cfg = OmegaConf.merge(base, spec)
+    name = cfg.dataset.name
+    modality = cfg.dataset.modality
+
+    print(f'\n=== Rebuilding labels-only for {name} ({modality}) ===')
+
+    if name == 'icbhi':
+        from data.icbhi import build_icbhi_records
+        records = build_icbhi_records(cfg.dataset.raw_dir, cfg.dataset.splits_file)
+    elif name == 'circor':
+        from data.circor import build_circor_records
+        records = build_circor_records(cfg.dataset.raw_dir, cfg.dataset.splits_file)
+    else:
+        raise ValueError(f'Unknown dataset name: {name!r}')
+
+    audio_cache = _content_cache_dir(name)
+    labels_path = Path(cfg.paths.step_labels) / f'{name}_labels.jsonl'
+    labels_path.parent.mkdir(parents=True, exist_ok=True)
+
+    n_processed = 0
+    n_skipped = 0
+    with open(labels_path, 'w') as f:
+        for rec in tqdm(records, desc=name):
+            cache_path = audio_cache / f'{rec.recording_id}.npy'
+            if not cache_path.exists():
+                n_skipped += 1
+                continue
+            try:
+                audio = np.load(cache_path).astype(np.float32)
+            except Exception:
+                n_skipped += 1
+                continue
+
+            from data.preprocess import estimate_snr_db
+            snr_db = estimate_snr_db(audio, sr=cfg.audio.sample_rate)
+
+            if name == 'icbhi':
+                gt_cycles = [(s, e) for s, e, _, _ in rec.cycles]
+                cycle_findings = list(rec.cycle_findings)
+            else:
+                gt_cycles = list(rec.cycles)
+                cycle_findings = [int(rec.finding_id)] * len(rec.cycles)
+
+            pred_cycles = detect_cycles(audio, cfg.audio.sample_rate, modality=modality)
+            iou = boundary_iou(pred_cycles, gt_cycles) if pred_cycles else 0.0
+
+            step1_quality = int(
+                snr_db > cfg.quality_gate.min_snr_db
+                and len(rec.cycles) >= cfg.quality_gate.min_cycles_detected
+            )
+
+            label = {
+                'recording_id':   rec.recording_id,
+                'patient_id':     int(rec.patient_id),
+                'split':          rec.split,
+                'snr_db':         float(snr_db),
+                'n_cycles_gt':    len(rec.cycles),
+                'n_cycles_pred':  len(pred_cycles),
+                'step1_quality':  step1_quality,
+                'step2_pred_iou': float(iou),
+                'step3_findings': cycle_findings,
+                'step4_diagnosis': int(rec.diagnosis_id),
+                'gt_cycles':      [(float(s), float(e)) for s, e in gt_cycles],
+                'pred_cycles':    [(float(s), float(e)) for s, e in pred_cycles],
+            }
+            f.write(json.dumps(label) + '\n')
+            n_processed += 1
+
+    print(f'\nProcessed: {n_processed}  Skipped: {n_skipped}')
+    print(f'Labels file: {labels_path}  ({labels_path.stat().st_size / 1e6:.1f} MB)')
+
+
 def rehydrate_audio_cache(dataset_name: str, step_labels_dir: str = 'step_labels'):
     """Expand step_labels/{name}_audio.npz -> /content/audio_cache/{name}/*.npy.
 
