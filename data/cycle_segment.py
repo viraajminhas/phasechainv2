@@ -53,18 +53,22 @@ def detect_breath_cycles(
     min_cycle_sec: float = 1.5,
     max_cycle_sec: float = 8.0,
     smooth_ms: int = 200,
+    prominence_frac: float = 0.10,
 ) -> List[Cycle]:
     """Detect respiratory cycles via envelope onset peaks.
 
     Strategy
     --------
-    1. Smoothed Hilbert envelope (200 ms window).
-    2. Smoothed positive derivative -- peaks correspond to inhalation onsets.
-    3. Filter peaks by minimum spacing (`min_cycle_sec`).
-    4. Each consecutive (peak_i, peak_{i+1}) pair is one breath cycle.
+    1. Trim trailing zero-padding so we don't detect onsets in silence.
+    2. Smoothed Hilbert envelope (200 ms window).
+    3. Smoothed positive derivative -- peaks correspond to inhalation onsets.
+    4. Filter peaks by minimum spacing (`min_cycle_sec`) and prominence
+       (`prominence_frac` of derivative max).
+    5. Each consecutive (peak_i, peak_{i+1}) pair is one breath cycle.
 
     Returns list of (start_sec, end_sec). Empty list if too few peaks.
     """
+    audio = _trim_to_nonzero(audio)
     if len(audio) < 2 * sr:
         return []
 
@@ -74,7 +78,8 @@ def detect_breath_cycles(
     deriv_smooth = _smooth(deriv_pos, int(100 * sr / 1000))
 
     min_distance = int(min_cycle_sec * sr)
-    peaks, _ = ss.find_peaks(deriv_smooth, distance=min_distance)
+    prominence = max(deriv_smooth.max() * prominence_frac, 1e-9)
+    peaks, _ = ss.find_peaks(deriv_smooth, distance=min_distance, prominence=prominence)
 
     if len(peaks) < 2:
         return []
@@ -130,23 +135,36 @@ def _autocorr_period(env: np.ndarray, sr: int, min_hr_bpm: float, max_hr_bpm: fl
     return int(period_lag_ds * (sr / sr_ds))
 
 
+def _trim_to_nonzero(audio: np.ndarray, eps: float = 1e-6) -> np.ndarray:
+    """Trim trailing zero-padding so cycle detection ignores silence."""
+    nonzero = np.where(np.abs(audio) > eps)[0]
+    if len(nonzero) == 0:
+        return audio
+    return audio[: nonzero[-1] + 1]
+
+
 def detect_cardiac_cycles(
     audio: np.ndarray,
     sr: int,
     min_hr_bpm: float = 30.0,
     max_hr_bpm: float = 200.0,
     smooth_ms: int = 20,
+    min_distance_frac: float = 0.85,
+    prominence_frac: float = 0.15,
 ) -> List[Cycle]:
     """Detect cardiac cycles via S1-onset peak picking.
 
     Strategy
     --------
-    1. Bandpass 25-150 Hz to emphasize S1/S2 energy.
-    2. Smoothed Hilbert envelope.
-    3. Estimate cardiac period via autocorrelation (within HR range).
-    4. Pick peaks of the envelope spaced ~0.7 * period apart.
-    5. Each consecutive (peak_i, peak_{i+1}) pair is one cardiac cycle (S1-to-S1).
+    1. Trim trailing zero-padding so we don't detect peaks in silence.
+    2. Bandpass 25-150 Hz to emphasize S1/S2 energy.
+    3. Smoothed Hilbert envelope.
+    4. Estimate cardiac period via autocorrelation (within HR range).
+    5. Pick peaks of the envelope spaced ~0.85 * period apart, with prominence
+       at least `prominence_frac` of envelope max (filters out S2 + noise peaks).
+    6. Each consecutive (peak_i, peak_{i+1}) pair is one cardiac cycle (S1-to-S1).
     """
+    audio = _trim_to_nonzero(audio)
     if len(audio) < 2 * sr:
         return []
 
@@ -157,8 +175,9 @@ def detect_cardiac_cycles(
     if period_lag == 0:
         return []
 
-    min_distance = int(0.7 * period_lag)
-    peaks, _ = ss.find_peaks(env, distance=min_distance)
+    min_distance = max(int(min_distance_frac * period_lag), 1)
+    prominence = max(env.max() * prominence_frac, 1e-6)
+    peaks, _ = ss.find_peaks(env, distance=min_distance, prominence=prominence)
 
     if len(peaks) < 2:
         return []
