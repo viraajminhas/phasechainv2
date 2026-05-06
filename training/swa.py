@@ -21,7 +21,8 @@ import torch
 def parse_metric_from_filename(fname: str, metric_key: str = 'finding_acc') -> float:
     """Extract metric value from a Lightning checkpoint filename like
        'epoch=13-finding_acc=0.558.ckpt'."""
-    match = re.search(rf'{metric_key}=([0-9.]+)', fname)
+    # Match digit(s).digit(s); avoids gobbling the trailing '.' before '.ckpt'
+    match = re.search(rf'{metric_key}=(\d+\.\d+)', fname)
     if not match:
         return float('-inf')
     return float(match.group(1))
