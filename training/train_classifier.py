@@ -1,0 +1,271 @@
+"""PyTorch Lightning training module for the PhaseVerify pipeline.
+
+Composes:
+    audio --> ASTEncoder (frozen) --> frame_features
+            --> pool_frames_to_cycles --> cycle_features
+            --> CycleAggregator --> recording_emb, per_cycle_emb
+            --> PhaseVerifyHeads --> quality, finding, diagnosis logits
+
+Loss:
+    L = w_q * CE(quality)         # step 1
+      + w_f * CE(finding | mask)  # step 3 (per-cycle, ignore_index for padding)
+      + w_d * CE(diagnosis)       # step 4
+(Step 2 supervision lives in PRM training; here we just use GT cycle bounds.)
+
+Logged metrics:
+    train/loss, train/loss_{q,f,d}, train/lr
+    val/loss, val/loss_{q,f,d}, val/diag_acc, val/finding_acc, val/quality_acc
+
+Detailed eval (ICBHI score, calibration, ECE) is computed in eval/ modules
+called separately, not inside this Lightning module.
+
+Usage:
+    python -m training.train_classifier lung    # uses configs/lung.yaml
+    python -m training.train_classifier heart   # uses configs/heart.yaml
+"""
+
+from __future__ import annotations
+import os
+import sys
+from typing import Any, Dict
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import lightning as L
+from omegaconf import OmegaConf, DictConfig
+
+from models.encoder import ASTEncoder, pool_frames_to_cycles
+from models.cycle_aggregator import CycleAggregator
+from models.heads import PhaseVerifyHeads
+from data.dataloaders import PhaseVerifyDataModule
+
+
+IGNORE_INDEX = -100
+
+
+class PhaseVerifyPipeline(L.LightningModule):
+    def __init__(self, cfg: DictConfig):
+        super().__init__()
+        # Save flat dict so checkpoint loads cleanly
+        self.save_hyperparameters(OmegaConf.to_container(cfg, resolve=True))
+        self.cfg = cfg
+
+        self.encoder = ASTEncoder(
+            hf_id=cfg.encoder.hf_id,
+            cache_dir=cfg.encoder.cache_dir,
+            freeze=cfg.encoder.freeze,
+        )
+        self.aggregator = CycleAggregator(
+            d_model=cfg.aggregator.d_model,
+            n_heads=cfg.aggregator.n_heads,
+            n_phase_bins=cfg.cycle.n_phase_bins,
+            max_cycles=cfg.cycle.max_cycles,
+            ffn_mult=cfg.aggregator.ffn_mult,
+            dropout=cfg.aggregator.dropout,
+        )
+        self.heads = PhaseVerifyHeads(
+            d_model=cfg.aggregator.d_model,
+            n_findings=cfg.labels.n_findings,
+            n_diagnoses=cfg.labels.n_diagnoses,
+            dropout=cfg.aggregator.dropout,
+        )
+
+        self.lw = cfg.training.loss_weights
+
+    # ---------------------------------------------------------------------
+    # Forward
+    # ---------------------------------------------------------------------
+
+    def forward(self, batch: Dict[str, Any]) -> Dict[str, torch.Tensor]:
+        frame_features = self.encoder(batch['audio'])
+        cycle_features = pool_frames_to_cycles(
+            frame_features,
+            batch['cycle_starts_sec'],
+            batch['cycle_ends_sec'],
+            batch['cycle_mask'],
+            self.encoder.frames_per_sec,
+        )
+        rec_emb, per_cyc_emb = self.aggregator(
+            cycle_features,
+            batch['phase_ids'],
+            batch['cycle_mask'],
+        )
+        out = self.heads(rec_emb, per_cyc_emb)
+        out['recording_emb'] = rec_emb
+        out['per_cycle_emb'] = per_cyc_emb
+        return out
+
+    # ---------------------------------------------------------------------
+    # Loss
+    # ---------------------------------------------------------------------
+
+    def _losses(self, out, batch):
+        loss_q = F.cross_entropy(out['quality'], batch['quality'])
+        n_find = out['finding'].shape[-1]
+        loss_f = F.cross_entropy(
+            out['finding'].reshape(-1, n_find),
+            batch['cycle_findings'].reshape(-1),
+            ignore_index=IGNORE_INDEX,
+        )
+        loss_d = F.cross_entropy(out['diagnosis'], batch['diagnosis'])
+        return loss_q, loss_f, loss_d
+
+    def _accuracies(self, out, batch):
+        diag_acc = (out['diagnosis'].argmax(dim=-1) == batch['diagnosis']).float().mean()
+        quality_acc = (out['quality'].argmax(dim=-1) == batch['quality']).float().mean()
+        # Per-cycle finding accuracy (only on valid cycles)
+        valid = batch['cycle_findings'] != IGNORE_INDEX
+        finding_pred = out['finding'].argmax(dim=-1)
+        finding_correct = (finding_pred == batch['cycle_findings']) & valid
+        denom = valid.sum().clamp(min=1).float()
+        finding_acc = finding_correct.sum().float() / denom
+        return diag_acc, finding_acc, quality_acc
+
+    # ---------------------------------------------------------------------
+    # Training / validation steps
+    # ---------------------------------------------------------------------
+
+    def training_step(self, batch, batch_idx):
+        out = self(batch)
+        loss_q, loss_f, loss_d = self._losses(out, batch)
+        loss = (self.lw.quality   * loss_q
+                + self.lw.finding   * loss_f
+                + self.lw.diagnosis * loss_d)
+
+        bsz = batch['audio'].shape[0]
+        self.log('train/loss',   loss,   on_step=True, on_epoch=True, prog_bar=True, batch_size=bsz)
+        self.log('train/loss_q', loss_q, on_step=False, on_epoch=True, batch_size=bsz)
+        self.log('train/loss_f', loss_f, on_step=False, on_epoch=True, batch_size=bsz)
+        self.log('train/loss_d', loss_d, on_step=False, on_epoch=True, batch_size=bsz)
+
+        diag_acc, finding_acc, _ = self._accuracies(out, batch)
+        self.log('train/diag_acc',    diag_acc,    on_step=False, on_epoch=True, batch_size=bsz)
+        self.log('train/finding_acc', finding_acc, on_step=False, on_epoch=True, batch_size=bsz)
+        return loss
+
+    def validation_step(self, batch, batch_idx):
+        out = self(batch)
+        loss_q, loss_f, loss_d = self._losses(out, batch)
+        loss = (self.lw.quality   * loss_q
+                + self.lw.finding   * loss_f
+                + self.lw.diagnosis * loss_d)
+        diag_acc, finding_acc, quality_acc = self._accuracies(out, batch)
+
+        bsz = batch['audio'].shape[0]
+        self.log('val/loss',        loss,        on_epoch=True, prog_bar=True, batch_size=bsz)
+        self.log('val/loss_q',      loss_q,      on_epoch=True, batch_size=bsz)
+        self.log('val/loss_f',      loss_f,      on_epoch=True, batch_size=bsz)
+        self.log('val/loss_d',      loss_d,      on_epoch=True, batch_size=bsz)
+        self.log('val/diag_acc',    diag_acc,    on_epoch=True, prog_bar=True, batch_size=bsz)
+        self.log('val/finding_acc', finding_acc, on_epoch=True, batch_size=bsz)
+        self.log('val/quality_acc', quality_acc, on_epoch=True, batch_size=bsz)
+
+    # ---------------------------------------------------------------------
+    # Optimizer + scheduler (linear warmup -> cosine decay, step-based)
+    # ---------------------------------------------------------------------
+
+    def configure_optimizers(self):
+        params = [p for p in self.parameters() if p.requires_grad]
+        optimizer = torch.optim.AdamW(
+            params,
+            lr=float(self.cfg.training.lr),
+            weight_decay=float(self.cfg.training.weight_decay),
+        )
+
+        # Lightning resolves estimated_stepping_batches lazily once the trainer is attached.
+        total_steps = max(int(self.trainer.estimated_stepping_batches), 1)
+        warmup_steps = max(
+            int(self.cfg.training.warmup_epochs * total_steps / max(self.cfg.training.epochs, 1)),
+            1,
+        )
+        cosine_steps = max(total_steps - warmup_steps, 1)
+
+        warmup = torch.optim.lr_scheduler.LinearLR(
+            optimizer, start_factor=0.01, end_factor=1.0, total_iters=warmup_steps,
+        )
+        cosine = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=cosine_steps,
+        )
+        scheduler = torch.optim.lr_scheduler.SequentialLR(
+            optimizer, schedulers=[warmup, cosine], milestones=[warmup_steps],
+        )
+        return {
+            'optimizer': optimizer,
+            'lr_scheduler': {'scheduler': scheduler, 'interval': 'step'},
+        }
+
+
+# -----------------------------------------------------------------------------
+# Convenience: build pipeline + datamodule + trainer from a config name
+# -----------------------------------------------------------------------------
+
+def build_cfg(dataset: str) -> DictConfig:
+    if dataset not in ('lung', 'heart'):
+        raise ValueError(f'dataset must be lung|heart, got {dataset!r}')
+    base = OmegaConf.load('configs/base.yaml')
+    spec = OmegaConf.load(f'configs/{dataset}.yaml')
+    return OmegaConf.merge(base, spec)
+
+
+def build_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
+    from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor
+    from lightning.pytorch.loggers import CSVLogger
+
+    ckpt_cb = ModelCheckpoint(
+        dirpath=os.path.join(cfg.paths.checkpoints, run_name),
+        filename='epoch={epoch:02d}-val_diag={val/diag_acc:.3f}',
+        monitor='val/diag_acc',
+        mode='max',
+        save_top_k=2,
+        save_last=True,
+        auto_insert_metric_name=False,
+    )
+    lr_cb = LearningRateMonitor(logging_interval='step')
+    logger = CSVLogger(save_dir=cfg.paths.logs, name=run_name)
+
+    return L.Trainer(
+        max_epochs=int(cfg.training.epochs),
+        precision=cfg.training.precision,
+        gradient_clip_val=float(cfg.training.grad_clip),
+        log_every_n_steps=int(cfg.wandb.log_every_n_steps),
+        callbacks=[ckpt_cb, lr_cb],
+        logger=logger,
+        enable_progress_bar=True,
+        deterministic=False,
+    )
+
+
+def main(dataset: str, run_name_suffix: str = ''):
+    cfg = build_cfg(dataset)
+    L.seed_everything(int(cfg.seed), workers=True)
+
+    dm = PhaseVerifyDataModule(
+        dataset_name=cfg.dataset.name,
+        batch_size=int(cfg.training.batch_size),
+        num_workers=int(cfg.training.num_workers),
+        max_cycles=int(cfg.cycle.max_cycles),
+        n_phase_bins=int(cfg.cycle.n_phase_bins),
+    )
+    pipeline = PhaseVerifyPipeline(cfg)
+
+    trainable_params = sum(p.numel() for p in pipeline.parameters() if p.requires_grad)
+    total_params = sum(p.numel() for p in pipeline.parameters())
+    print(f'Trainable / total params: {trainable_params/1e6:.2f}M / {total_params/1e6:.2f}M')
+
+    run_name = f'{cfg.dataset.name}_baseline{run_name_suffix}'
+    trainer = build_trainer(cfg, run_name)
+
+    trainer.fit(pipeline, datamodule=dm)
+    print('\nFinal val metrics:')
+    metrics = trainer.callback_metrics
+    for k in ('val/loss', 'val/diag_acc', 'val/finding_acc', 'val/quality_acc'):
+        if k in metrics:
+            print(f'  {k}: {metrics[k].item():.4f}')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2 or sys.argv[1] not in ('lung', 'heart'):
+        print('Usage: python -m training.train_classifier {lung|heart}')
+        sys.exit(1)
+    main(sys.argv[1])
