@@ -133,7 +133,8 @@ class PhaseVerifyPipeline(L.LightningModule):
         return focal[valid].mean()
 
     def _losses(self, out, batch):
-        loss_q = F.cross_entropy(out['quality'], batch['quality'])
+        ls = float(getattr(self.cfg.training, 'label_smoothing', 0.0))
+        loss_q = F.cross_entropy(out['quality'], batch['quality'], label_smoothing=ls)
         n_find = out['finding'].shape[-1]
         use_focal = bool(getattr(self.cfg.training, 'use_focal', False))
         finding_logits = out['finding'].reshape(-1, n_find)
@@ -145,9 +146,9 @@ class PhaseVerifyPipeline(L.LightningModule):
         else:
             loss_f = F.cross_entropy(
                 finding_logits, finding_targets,
-                ignore_index=IGNORE_INDEX, weight=weight,
+                ignore_index=IGNORE_INDEX, weight=weight, label_smoothing=ls,
             )
-        loss_d = F.cross_entropy(out['diagnosis'], batch['diagnosis'])
+        loss_d = F.cross_entropy(out['diagnosis'], batch['diagnosis'], label_smoothing=ls)
         return loss_q, loss_f, loss_d
 
     def _accuracies(self, out, batch):

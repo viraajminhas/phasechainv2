@@ -29,9 +29,12 @@ labels:
     - crackle
     - wheeze
     - both
-  # Inverse-frequency weights normalized to mean 1.
+  # sqrt-of-inverse-frequency weights (normalized to mean 1).
+  # Less aggressive than pure inverse-freq -- keeps crackle near uniform so
+  # we don't lose sensitivity on the dominant abnormal class. v2 tried pure
+  # inverse-freq and tanked sensitivity from 0.51 -> 0.29.
   # ICBHI cycle counts: 3642 / 1864 / 886 / 506 (normal / crackle / wheeze / both)
-  finding_weights: [0.28, 0.55, 1.15, 2.02]
+  finding_weights: [0.56, 0.79, 1.14, 1.51]
   n_findings: 4
 
   # Recording-level disease (8-way ICBHI)
@@ -50,18 +53,33 @@ quality_gate:
   min_snr_db: 6.0
   min_cycles_detected: 3
 
-# Per-modality training overrides for the retrain (ICBHI-tuned)
+# Per-modality training overrides for v3 retrain (anti-overfit + LoRA + SpecAugment)
 training:
-  epochs: 30                          # was 50 in base; we overfit by epoch ~10
+  epochs: 25                          # v2 best landed at epoch 8 -> we don't need 30
+  batch_size: 16
+  lr: 1.0e-4                          # lower than base 3e-4 to slow overfit
+  weight_decay: 0.05                  # stronger reg (was 0.01)
+  warmup_epochs: 3                    # was 2; longer warmup for LoRA stability
   loss_weights:
-    quality:   0.5                    # easy task, don't dominate
-    finding:   2.0                    # primary ICBHI task
-    diagnosis: 0.5                    # secondary; COPD-default makes it too easy
-  monitor_metric: val/finding_acc     # used by ModelCheckpoint instead of val/diag_acc
+    quality:   0.3                    # de-emphasize further
+    finding:   2.5                    # primary ICBHI task
+    diagnosis: 0.2                    # COPD-default makes it too easy; minimize
+  label_smoothing: 0.1                # adds reg + improves calibration
+  use_focal: false                    # try later if needed
+  monitor_metric: val/finding_acc
 
 aggregator:
-  num_layers: 2                       # more capacity for cycle-context modeling
-  dropout: 0.15                       # bump from 0.10 to fight overfit
+  num_layers: 2
+  dropout: 0.25                       # was 0.15; v2 still overfit so push harder
+
+encoder:
+  # LoRA on AST query/value layers. ~300K extra trainable params.
+  # Lets AST adapt for medical audio without full fine-tune (which would
+  # overfit on 539 records).
+  lora_r: 8
+  lora_alpha: 16
+  lora_dropout: 0.05
+  use_spec_augment: true              # standard +0.03-0.05 ICBHI bump
 
 eval:
   primary_metric: icbhi_score      # (Sensitivity + Specificity) / 2 on 4-class
