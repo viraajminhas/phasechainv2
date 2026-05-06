@@ -220,8 +220,8 @@ class PhaseVerifyPipeline(L.LightningModule):
         self.log('val/loss_q',      loss_q,      on_epoch=True, batch_size=bsz)
         self.log('val/loss_f',      loss_f,      on_epoch=True, batch_size=bsz)
         self.log('val/loss_d',      loss_d,      on_epoch=True, batch_size=bsz)
-        self.log('val/diag_acc',    diag_acc,    on_epoch=True, prog_bar=True, batch_size=bsz)
-        self.log('val/finding_acc', finding_acc, on_epoch=True, batch_size=bsz)
+        self.log('val/diag_acc',    diag_acc,    on_epoch=True, batch_size=bsz)
+        self.log('val/finding_acc', finding_acc, on_epoch=True, prog_bar=True, batch_size=bsz)
         self.log('val/quality_acc', quality_acc, on_epoch=True, batch_size=bsz)
 
     # ---------------------------------------------------------------------
