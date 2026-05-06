@@ -123,27 +123,34 @@ class AuscultPRM(nn.Module):
             'step4': self.step4_enc(diagnosis_logits),
         }
 
-    def forward(
+    def forward_logits(
         self,
         audio_emb: torch.Tensor,                     # [B, audio_dim]
         step_embeddings: Dict[str, torch.Tensor],   # each [B, hidden_dim]
     ) -> torch.Tensor:
-        """Returns [B, 4] sigmoid scores in [0, 1] -- one per step."""
+        """Returns [B, 4] raw logits (pre-sigmoid). Use with BCEWithLogitsLoss for autocast safety."""
         B = audio_emb.shape[0]
         a = self.audio_proj(audio_emb)               # [B, hidden]
 
-        scores = []
+        logits = []
         for i, key in enumerate(STEPS):
             step_emb = step_embeddings[key]          # [B, hidden]
             type_emb = self.step_type_emb(
                 torch.full((B,), i, device=audio_emb.device, dtype=torch.long)
             )
-            combined = step_emb + type_emb           # add type info residually
+            combined = step_emb + type_emb
             x = torch.cat([a, combined], dim=-1)     # [B, 2*hidden]
-            logit = self.scorer(x).squeeze(-1)       # [B]
-            scores.append(torch.sigmoid(logit))
+            logits.append(self.scorer(x).squeeze(-1))   # [B]
 
-        return torch.stack(scores, dim=1)            # [B, 4]
+        return torch.stack(logits, dim=1)            # [B, 4]
+
+    def forward(
+        self,
+        audio_emb: torch.Tensor,
+        step_embeddings: Dict[str, torch.Tensor],
+    ) -> torch.Tensor:
+        """Returns [B, 4] sigmoid scores in [0, 1]. For inference / scoring."""
+        return torch.sigmoid(self.forward_logits(audio_emb, step_embeddings))
 
 
 if __name__ == '__main__':
@@ -177,11 +184,12 @@ if __name__ == '__main__':
         print(f'  {k} embedding: {tuple(v.shape)}')
 
     scores = prm(audio_emb, step_emb)
+    logits = prm.forward_logits(audio_emb, step_emb)
     print(f'\nPRM scores: shape={tuple(scores.shape)} (expect [{B}, 4])')
     print(f'Scores: {scores.tolist()}')
     print(f'All in [0,1]: {((scores >= 0) & (scores <= 1)).all().item()}')
 
-    # Loss sanity: BCE against random labels
+    # Loss sanity: BCEWithLogits against random labels
     targets = torch.randint(0, 2, (B, 4)).float()
-    loss = F.binary_cross_entropy(scores, targets)
-    print(f'\nBCE loss (random init): {loss.item():.3f}  (expect ~0.7 = ln(2))')
+    loss = F.binary_cross_entropy_with_logits(logits, targets)
+    print(f'\nBCEWithLogits loss (random init): {loss.item():.3f}  (expect ~0.7 = ln(2))')

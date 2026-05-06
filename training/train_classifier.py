@@ -239,6 +239,8 @@ def build_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
 def main(dataset: str, run_name_suffix: str = ''):
     cfg = build_cfg(dataset)
     L.seed_everything(int(cfg.seed), workers=True)
+    # A100 / Ampere+ tensor-core acceleration; harmless on older GPUs
+    torch.set_float32_matmul_precision('high')
 
     dm = PhaseVerifyDataModule(
         dataset_name=cfg.dataset.name,

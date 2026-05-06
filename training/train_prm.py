@@ -88,7 +88,11 @@ class PRMTrainerModule(L.LightningModule):
         return out['recording_emb'].detach()
 
     def _score_chains_and_loss(self, batch):
-        """Generate K chains, score each with PRM, return mean BCE loss + per-step diagnostics."""
+        """Generate K chains, score each with PRM, return mean BCE loss + per-step diagnostics.
+
+        Uses BCEWithLogitsLoss (autocast-safe) on raw logits; sigmoid is applied
+        only for the diagnostic 'all_scores' tensor returned for metric logging.
+        """
         recording_emb = self._audio_context(batch)
         chains_with_labels = make_training_chains(
             batch,
@@ -110,11 +114,11 @@ class PRMTrainerModule(L.LightningModule):
                 finding_logits=chain['finding_logits'],
                 diagnosis_logits=chain['diagnosis_logits'],
             )
-            scores = self.prm(recording_emb, step_emb)            # [B, 4]
-            loss = F.binary_cross_entropy(scores, labels.float())
+            logits = self.prm.forward_logits(recording_emb, step_emb)   # [B, 4]
+            loss = F.binary_cross_entropy_with_logits(logits, labels.float())
             total_loss = total_loss + loss
 
-            all_scores.append(scores.detach())
+            all_scores.append(torch.sigmoid(logits).detach())
             all_labels.append(labels.detach())
 
         return total_loss / len(chains_with_labels), torch.cat(all_scores, dim=0), torch.cat(all_labels, dim=0)
@@ -198,6 +202,8 @@ def build_prm_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
 def main(dataset: str, pipeline_ckpt: str, run_name_suffix: str = ''):
     cfg = build_cfg(dataset)
     L.seed_everything(int(cfg.seed), workers=True)
+    # A100 / Ampere+ tensor-core acceleration; harmless on older GPUs
+    torch.set_float32_matmul_precision('high')
 
     if not os.path.isfile(pipeline_ckpt):
         raise FileNotFoundError(f'Pipeline checkpoint not found: {pipeline_ckpt}')
