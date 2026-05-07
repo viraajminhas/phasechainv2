@@ -11,13 +11,25 @@ just a single np.load + tensor conversion (~5 ms per item from /content/).
 
 If the audio cache is missing, we raise a clear error pointing at the rehydrate
 helper rather than silently falling back to slow on-the-fly preprocessing.
+
+Split protocol (use_val_split=True, BIBM-rigorous mode):
+    train     = official train, MINUS held-out val patients (~80% of train)
+    val       = held-out val patients carved from train (~20% of train)
+    test      = official test split (UNSEEN during training/selection)
+The held-out val patients are chosen deterministically by hash(patient_id, seed).
+
+Legacy mode (use_val_split=False, default for backwards compat with v1-v5):
+    train     = full official train set
+    val       = full official test set (used for checkpoint selection too -- noisy)
+    test      = full official test set
 """
 
 from __future__ import annotations
+import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 import numpy as np
 import torch
@@ -33,6 +45,12 @@ def _quantize_phase(cycle_idx: int, n_cycles: int, n_bins: int) -> int:
     if n_cycles <= 1:
         return 0
     return min(int(cycle_idx * n_bins / n_cycles), n_bins - 1)
+
+
+def _patient_in_held_out_val(patient_id: int, val_frac: float, seed: int) -> bool:
+    """Deterministic per-patient hash to assign train patients to a held-out val."""
+    h = int(hashlib.md5(f'val_split_{seed}_{patient_id}'.encode()).hexdigest(), 16)
+    return (h % 1000) / 1000.0 < val_frac
 
 
 class CachedDataset(Dataset):
@@ -56,10 +74,13 @@ class CachedDataset(Dataset):
         labels_jsonl: Optional[str] = None,
         max_cycles: int = 24,
         n_phase_bins: int = 8,
+        use_val_split: bool = False,
+        val_frac: float = 0.20,
+        val_seed: int = 42,
     ):
         super().__init__()
-        if split not in ('train', 'test', 'all'):
-            raise ValueError(f'split must be train|test|all, got {split!r}')
+        if split not in ('train', 'val', 'test', 'all'):
+            raise ValueError(f'split must be train|val|test|all, got {split!r}')
         self.dataset_name = dataset_name
         self.split = split
         self.audio_cache_dir = Path(audio_cache_root) / dataset_name
@@ -68,6 +89,9 @@ class CachedDataset(Dataset):
         self.labels_jsonl = Path(labels_jsonl)
         self.max_cycles = max_cycles
         self.n_phase_bins = n_phase_bins
+        self.use_val_split = bool(use_val_split)
+        self.val_frac = float(val_frac)
+        self.val_seed = int(val_seed)
 
         if not self.labels_jsonl.exists():
             raise FileNotFoundError(
@@ -80,9 +104,24 @@ class CachedDataset(Dataset):
         with open(self.labels_jsonl) as f:
             for line in f:
                 rec = json.loads(line.strip())
-                if split != 'all' and rec.get('split') != split:
-                    continue
-                all_labels.append(rec)
+                # If use_val_split, derive train/val from the official 'train' label
+                if self.use_val_split:
+                    rec_split = rec.get('split')
+                    if rec_split == 'train':
+                        # Reassign to train_real or val based on patient hash
+                        in_val = _patient_in_held_out_val(
+                            int(rec['patient_id']), self.val_frac, self.val_seed,
+                        )
+                        derived_split = 'val' if in_val else 'train'
+                    else:
+                        derived_split = rec_split    # 'test' stays 'test'
+                else:
+                    derived_split = rec.get('split')
+                # Filter
+                if split == 'all':
+                    all_labels.append(rec)
+                elif derived_split == split:
+                    all_labels.append(rec)
 
         # Skip records whose audio cache is missing (clearer error than np.load failing)
         labels = []
@@ -187,6 +226,9 @@ class PhaseVerifyDataModule(L.LightningDataModule):
         audio_cache_root: str = '/content/audio_cache',
         labels_jsonl: Optional[str] = None,
         pin_memory: bool = True,
+        use_val_split: bool = False,
+        val_frac: float = 0.20,
+        val_seed: int = 42,
     ):
         super().__init__()
         self.dataset_name = dataset_name
@@ -197,8 +239,12 @@ class PhaseVerifyDataModule(L.LightningDataModule):
         self.audio_cache_root = audio_cache_root
         self.labels_jsonl = labels_jsonl
         self.pin_memory = pin_memory
+        self.use_val_split = bool(use_val_split)
+        self.val_frac = float(val_frac)
+        self.val_seed = int(val_seed)
 
         self.train_ds: Optional[CachedDataset] = None
+        self.val_ds: Optional[CachedDataset] = None
         self.test_ds: Optional[CachedDataset] = None
 
     def setup(self, stage: Optional[str] = None):
@@ -208,9 +254,16 @@ class PhaseVerifyDataModule(L.LightningDataModule):
             labels_jsonl=self.labels_jsonl,
             max_cycles=self.max_cycles,
             n_phase_bins=self.n_phase_bins,
+            use_val_split=self.use_val_split,
+            val_frac=self.val_frac,
+            val_seed=self.val_seed,
         )
         if self.train_ds is None:
             self.train_ds = CachedDataset(split='train', **common)
+        if self.val_ds is None:
+            # When use_val_split=False, val_ds == test_ds (legacy behavior)
+            val_split_name = 'val' if self.use_val_split else 'test'
+            self.val_ds = CachedDataset(split=val_split_name, **common)
         if self.test_ds is None:
             self.test_ds = CachedDataset(split='test', **common)
 
@@ -223,13 +276,17 @@ class PhaseVerifyDataModule(L.LightningDataModule):
 
     def val_dataloader(self) -> DataLoader:
         return DataLoader(
-            self.test_ds, batch_size=self.batch_size, shuffle=False,
+            self.val_ds, batch_size=self.batch_size, shuffle=False,
             num_workers=self.num_workers, pin_memory=self.pin_memory,
             collate_fn=collate_phaseverify, persistent_workers=self.num_workers > 0,
         )
 
     def test_dataloader(self) -> DataLoader:
-        return self.val_dataloader()
+        return DataLoader(
+            self.test_ds, batch_size=self.batch_size, shuffle=False,
+            num_workers=self.num_workers, pin_memory=self.pin_memory,
+            collate_fn=collate_phaseverify, persistent_workers=self.num_workers > 0,
+        )
 
 
 if __name__ == '__main__':

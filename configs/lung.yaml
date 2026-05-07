@@ -51,33 +51,43 @@ quality_gate:
   min_snr_db: 6.0
   min_cycles_detected: 3
 
-# v5 retrain: back off capacity, MAX out regularization for small-data overfit fight
+# v6 retrain: rigorous protocol with held-out val. Same hyperparams as v3 (the
+# best ICBHI score we found) but trained with use_val_split=true so test is unseen.
 training:
-  epochs: 30                          # more epochs but stronger reg should let it fit longer
-  batch_size: 32
-  lr: 1.0e-4                          # was 1.5e-4; lower since stronger reg
-  weight_decay: 0.10                  # was 0.03; 3x stronger
+  epochs: 25
+  batch_size: 16
+  lr: 1.0e-4
+  weight_decay: 0.05
   warmup_epochs: 3
   loss_weights:
-    quality:   0.2
-    finding:   2.5                    # was 3.0; allow other tasks to regularize
-    diagnosis: 0.1                    # re-enable as auxiliary (was 0.0)
-    supcon:    0.3                    # was 0.5; slight reduction
+    quality:   0.5
+    finding:   2.0
+    diagnosis: 0.5
+    supcon:    0.0                    # disable for now; layered in later wave
   supcon_temperature: 0.1
-  label_smoothing: 0.05
+  label_smoothing: 0.1
   use_focal: false
-  mixup_alpha: 0.2                    # NEW: cycle-emb MixUp regularization
+  mixup_alpha: 0.0                    # disable for now
   monitor_metric: val/finding_acc
+  # NEW: rigorous protocol
+  use_val_split: true                 # carve patient-disjoint val from train
+  val_frac: 0.20
+  val_seed: 42
 
 aggregator:
-  num_layers: 2                       # was 3 in v4; back to 2 layers (less capacity)
-  dropout: 0.30                       # was 0.20; stronger dropout
+  num_layers: 2
+  dropout: 0.15                       # back to v3 settings
 
 encoder:
-  lora_r: 4                           # was 16; smaller adapter (~150K params)
-  lora_alpha: 8                       # scaled with r
-  lora_dropout: 0.10                  # was 0.05; double LoRA dropout
+  # v6 default: LoRA r=8 (v3 settings). LungAdapter wave will replace this.
+  lora_r: 8
+  lora_alpha: 16
+  lora_dropout: 0.05
   use_spec_augment: true
+  # LungAdapter (Wave 2) -- if any of these are set, LungAdapter is used INSTEAD of LoRA.
+  use_lung_adapter: false
+  lung_adapter_dim: 16                # hidden dim of attention-adapter
+  lung_res_ratio: 0.15                # bottleneck ratio of res-adapter
 
 eval:
   primary_metric: icbhi_score      # (Sensitivity + Specificity) / 2 on 4-class

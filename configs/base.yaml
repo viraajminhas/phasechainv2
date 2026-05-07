@@ -54,6 +54,12 @@ training:
     quality: 1.0
     finding: 1.0
     diagnosis: 1.0
+  # Held-out val from train for rigorous BIBM submission. When True,
+  # val_dataloader = patient-disjoint 20% carve from train; test stays unseen.
+  use_val_split: false
+  val_frac: 0.20
+  val_seed: 42
+  seed: 42                 # training seed (overrides cfg.seed for multi-seed sweeps)
 
 prm_training:
   batch_size: 64
