@@ -50,6 +50,7 @@ class PerCycleICBHIDataset(Dataset):
         use_val_split: bool = False,
         val_frac: float = 0.20,
         val_seed: int = 42,
+        cyclic_pad: bool = False,                # NEW: SAM-paper-style cyclic repeat instead of zero-pad
     ):
         super().__init__()
         if split not in ('train', 'val', 'test', 'all'):
@@ -62,6 +63,7 @@ class PerCycleICBHIDataset(Dataset):
         self.clip_sec = float(clip_sec)
         self.target_sr = int(target_sr)
         self.clip_samples = int(self.clip_sec * self.target_sr)
+        self.cyclic_pad = bool(cyclic_pad)
 
         if not self.labels_jsonl.exists():
             raise FileNotFoundError(f'Labels JSONL not found: {self.labels_jsonl}')
@@ -129,9 +131,16 @@ class PerCycleICBHIDataset(Dataset):
 
         cycle_audio = audio_full[start_sample:end_sample]
         n = len(cycle_audio)
-        if n < self.clip_samples:
-            pad = np.zeros(self.clip_samples - n, dtype=np.float32)
-            cycle_audio = np.concatenate([cycle_audio, pad])
+        if n == 0:
+            cycle_audio = np.zeros(self.clip_samples, dtype=np.float32)
+        elif n < self.clip_samples:
+            if self.cyclic_pad:
+                # Repeat the cycle audio to fill the clip (SAM paper recipe)
+                n_repeats = self.clip_samples // n + 1
+                cycle_audio = np.tile(cycle_audio, n_repeats)[:self.clip_samples]
+            else:
+                pad = np.zeros(self.clip_samples - n, dtype=np.float32)
+                cycle_audio = np.concatenate([cycle_audio, pad])
         else:
             cycle_audio = cycle_audio[:self.clip_samples]
 
@@ -170,7 +179,8 @@ class PerCycleDataModule(L.LightningDataModule):
         val_frac: float = 0.20,
         val_seed: int = 42,
         pin_memory: bool = True,
-        oversample: bool = False,                  # NEW: class-balanced sampling
+        oversample: bool = False,                  # class-balanced sampling
+        cyclic_pad: bool = False,                  # SAM-paper-style cyclic repeat instead of zero-pad
     ):
         super().__init__()
         self.kwargs = dict(
@@ -180,6 +190,7 @@ class PerCycleDataModule(L.LightningDataModule):
             use_val_split=use_val_split,
             val_frac=val_frac,
             val_seed=val_seed,
+            cyclic_pad=cyclic_pad,
         )
         self.batch_size = batch_size
         self.num_workers = num_workers
