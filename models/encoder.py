@@ -88,6 +88,9 @@ class ASTEncoder(nn.Module):
         lora_alpha: int = 16,
         lora_dropout: float = 0.05,
         use_spec_augment: bool = False,
+        use_lung_adapter: bool = False,           # NEW (Wave 2)
+        lung_adapter_dim: int = 16,
+        lung_res_ratio: float = 0.15,
     ):
         super().__init__()
         self.feature_extractor = AutoFeatureExtractor.from_pretrained(hf_id, cache_dir=cache_dir)
@@ -103,7 +106,19 @@ class ASTEncoder(nn.Module):
 
         self.use_spec_augment = bool(use_spec_augment)
 
-        if lora_r > 0:
+        if use_lung_adapter:
+            # LungAdapter mode: AttentionAdapter + ResAdapter per layer
+            from models.lung_adapter import apply_lung_adapter_to_ast
+            n_patched, n_trainable = apply_lung_adapter_to_ast(
+                self.model,
+                attn_adapter_dim=int(lung_adapter_dim),
+                res_adapter_ratio=float(lung_res_ratio),
+            )
+            print(f'[LungAdapter] patched {n_patched} layers; '
+                  f'{n_trainable/1e6:.2f}M trainable encoder params '
+                  f'(attn_dim={lung_adapter_dim}, res_ratio={lung_res_ratio})')
+            self.model.eval()
+        elif lora_r > 0:
             # In-house LoRA: freeze base, then wrap query/value projections.
             # Avoids peft + torchao dependency hell on Colab.
             for p in self.model.parameters():
@@ -114,7 +129,6 @@ class ASTEncoder(nn.Module):
             n_lora_params = sum(p.numel() for p in self.model.parameters() if p.requires_grad)
             print(f'[LoRA] wrapped {n_replaced} attention projections; '
                   f'{n_lora_params/1e3:.1f}K trainable encoder params')
-            # No `freeze()` call -- base is already frozen above
             self.model.eval()
         elif freeze:
             self.freeze()
