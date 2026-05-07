@@ -170,6 +170,7 @@ class PerCycleDataModule(L.LightningDataModule):
         val_frac: float = 0.20,
         val_seed: int = 42,
         pin_memory: bool = True,
+        oversample: bool = False,                  # NEW: class-balanced sampling
     ):
         super().__init__()
         self.kwargs = dict(
@@ -184,6 +185,7 @@ class PerCycleDataModule(L.LightningDataModule):
         self.num_workers = num_workers
         self.pin_memory = pin_memory
         self.use_val_split = use_val_split
+        self.oversample = bool(oversample)
         self.train_ds = self.val_ds = self.test_ds = None
 
     def setup(self, stage=None):
@@ -196,7 +198,30 @@ class PerCycleDataModule(L.LightningDataModule):
         if self.test_ds is None:
             self.test_ds = PerCycleICBHIDataset(split='test', **self.kwargs)
 
+    def get_class_counts(self):
+        """Per-class cycle counts in the train set (for LDAM)."""
+        from collections import Counter
+        c = Counter(item['finding'] for item in self.train_ds.items)
+        n_classes = max(c.keys()) + 1 if c else 4
+        return [c.get(i, 0) for i in range(n_classes)]
+
     def train_dataloader(self):
+        if self.oversample:
+            from collections import Counter
+            from torch.utils.data import WeightedRandomSampler
+            counts = Counter(item['finding'] for item in self.train_ds.items)
+            # Per-item weight = 1 / count_of_its_class -> uniform sampling across classes
+            weights = [1.0 / counts[item['finding']] for item in self.train_ds.items]
+            sampler = WeightedRandomSampler(
+                weights=weights,
+                num_samples=len(self.train_ds),     # one epoch = same count, but sampled by weight
+                replacement=True,
+            )
+            return DataLoader(
+                self.train_ds, batch_size=self.batch_size, sampler=sampler,
+                num_workers=self.num_workers, pin_memory=self.pin_memory,
+                collate_fn=collate_per_cycle, persistent_workers=self.num_workers > 0,
+            )
         return DataLoader(
             self.train_ds, batch_size=self.batch_size, shuffle=True,
             num_workers=self.num_workers, pin_memory=self.pin_memory,

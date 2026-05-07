@@ -27,6 +27,7 @@ import lightning as L
 from omegaconf import OmegaConf, DictConfig
 
 from models.encoder import ASTEncoder
+from models.ldam_loss import LDAMLoss
 from data.per_cycle import PerCycleDataModule, DEFAULT_CLIP_SEC
 from training.train_classifier import build_cfg
 
@@ -72,6 +73,11 @@ class PerCyclePipeline(L.LightningModule):
         self.label_smoothing = float(getattr(cfg.training, 'label_smoothing', 0.0))
         self.use_focal = bool(getattr(cfg.training, 'use_focal', False))
         self.focal_gamma = float(getattr(cfg.training, 'focal_gamma', 2.0))
+        # LDAM gets initialized in setup() once we have class counts from datamodule
+        self.use_ldam = bool(getattr(cfg.training, 'use_ldam', False))
+        self.ldam_loss = None       # set later
+        self.ldam_max_m = float(getattr(cfg.training, 'ldam_max_m', 0.5))
+        self.ldam_scale = float(getattr(cfg.training, 'ldam_scale', 30.0))
 
     def forward(self, audio: torch.Tensor) -> torch.Tensor:
         # Use the encoder's CLS extraction
@@ -87,7 +93,9 @@ class PerCyclePipeline(L.LightningModule):
 
     def _step(self, batch, stage: str):
         logits = self(batch['audio'])
-        if self.use_focal:
+        if self.use_ldam and self.ldam_loss is not None:
+            loss = self.ldam_loss(logits, batch['finding'])
+        elif self.use_focal:
             loss = self._focal_loss(
                 logits, batch['finding'],
                 weight=self.finding_class_weights,
@@ -179,7 +187,8 @@ def build_per_cycle_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
 
 
 def main(seed_override=None, run_name_override=None,
-         finetune=False, use_focal=False, strong_weights=False):
+         finetune=False, use_focal=False, strong_weights=False,
+         oversample=False, use_ldam=False):
     cfg = build_cfg('lung')
     seed = int(seed_override) if seed_override is not None else int(getattr(cfg.training, 'seed', 42))
     L.seed_everything(seed, workers=True)
@@ -199,6 +208,14 @@ def main(seed_override=None, run_name_override=None,
         cfg.training.focal_gamma = 2.0
     if strong_weights:
         cfg.labels.finding_weights = [0.4, 0.7, 1.5, 2.4]   # more aggressive than [0.7, 0.85, 1.1, 1.35]
+    if use_ldam:
+        cfg.training.use_ldam = True
+        cfg.training.ldam_max_m = 0.5
+        cfg.training.ldam_scale = 30.0
+        # LDAM works best WITHOUT additional class weights (margin already handles imbalance)
+        cfg.labels.finding_weights = None
+        # Disable focal when LDAM is on
+        cfg.training.use_focal = False
 
     dm = PerCycleDataModule(
         dataset_name=cfg.dataset.name,
@@ -209,9 +226,21 @@ def main(seed_override=None, run_name_override=None,
         use_val_split=bool(getattr(cfg.training, 'use_val_split', False)),
         val_frac=float(getattr(cfg.training, 'val_frac', 0.20)),
         val_seed=int(getattr(cfg.training, 'val_seed', 42)),
+        oversample=bool(oversample),
     )
+    # LDAM needs class counts from training set
+    dm.setup()
 
     pipeline = PerCyclePipeline(cfg)
+    if pipeline.use_ldam:
+        cls_counts = dm.get_class_counts()
+        pipeline.ldam_loss = LDAMLoss(
+            cls_counts,
+            max_m=pipeline.ldam_max_m,
+            scale=pipeline.ldam_scale,
+        )
+        print(f'[LDAM] class counts: {cls_counts}')
+        print(f'[LDAM] margins: {pipeline.ldam_loss.m_list.tolist()}')
     trainable = sum(p.numel() for p in pipeline.parameters() if p.requires_grad)
     total = sum(p.numel() for p in pipeline.parameters())
     print(f'PerCycle: trainable / total params: {trainable/1e6:.2f}M / {total/1e6:.2f}M')
@@ -236,7 +265,12 @@ if __name__ == '__main__':
                    help='Use focal loss (Path C component)')
     p.add_argument('--strong-weights', action='store_true',
                    help='Use stronger class weights [0.4, 0.7, 1.5, 2.4] (Path C component)')
+    p.add_argument('--oversample', action='store_true',
+                   help='Class-balanced WeightedRandomSampler')
+    p.add_argument('--ldam', action='store_true',
+                   help='Use LDAM loss (overrides focal/class-weights)')
     args = p.parse_args()
     main(seed_override=args.seed, run_name_override=args.run_name,
          finetune=args.finetune, use_focal=args.focal,
-         strong_weights=args.strong_weights)
+         strong_weights=args.strong_weights,
+         oversample=args.oversample, use_ldam=args.ldam)
