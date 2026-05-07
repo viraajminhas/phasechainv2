@@ -51,43 +51,49 @@ quality_gate:
   min_snr_db: 6.0
   min_cycles_detected: 3
 
-# v6 retrain: rigorous protocol with held-out val. Same hyperparams as v3 (the
-# best ICBHI score we found) but trained with use_val_split=true so test is unseen.
+# v6 final: LungAdapter + Patch-Mix CL + held-out val protocol. Bundles every
+# proven ICBHI technique we have evidence for. Run with multi_seed.py for
+# 3-seed mean +/- std + ensemble.
 training:
-  epochs: 25
+  epochs: 30
   batch_size: 16
   lr: 1.0e-4
   weight_decay: 0.05
   warmup_epochs: 3
   loss_weights:
-    quality:   0.5
-    finding:   2.0
-    diagnosis: 0.5
-    supcon:    0.0                    # disable for now; layered in later wave
+    quality:    0.3
+    finding:    2.0
+    diagnosis:  0.5
+    supcon:     0.0
+    patchmix:   1.0                   # NEW (Wave 3): InfoNCE on Patch-Mixed CLS
   supcon_temperature: 0.1
+  patchmix_alpha: 0.5                 # Beta(0.5, 0.5) per Patch-Mix CL paper
+  patchmix_temperature: 0.06          # InfoNCE temperature, paper default
+  patchmix_proj_dim: 128
   label_smoothing: 0.1
   use_focal: false
-  mixup_alpha: 0.0                    # disable for now
+  mixup_alpha: 0.0
   monitor_metric: val/finding_acc
-  # NEW: rigorous protocol
-  use_val_split: true                 # carve patient-disjoint val from train
+  # Rigorous protocol (Wave 1)
+  use_val_split: true
   val_frac: 0.20
   val_seed: 42
+  seed: 42                            # default; multi_seed runner overrides per-seed
 
 aggregator:
   num_layers: 2
-  dropout: 0.15                       # back to v3 settings
+  dropout: 0.15
 
 encoder:
-  # v6 default: LoRA r=8 (v3 settings). LungAdapter wave will replace this.
-  lora_r: 8
+  # v6: LungAdapter (Xiao 2024) ON; LoRA OFF. LungAdapter takes precedence
+  # in encoder.py when use_lung_adapter=true.
+  lora_r: 0
   lora_alpha: 16
   lora_dropout: 0.05
   use_spec_augment: true
-  # LungAdapter (Wave 2) -- if any of these are set, LungAdapter is used INSTEAD of LoRA.
-  use_lung_adapter: false
-  lung_adapter_dim: 16                # hidden dim of attention-adapter
-  lung_res_ratio: 0.15                # bottleneck ratio of res-adapter
+  use_lung_adapter: true              # Wave 2 ON
+  lung_adapter_dim: 16
+  lung_res_ratio: 0.15
 
 eval:
   primary_metric: icbhi_score      # (Sensitivity + Specificity) / 2 on 4-class
