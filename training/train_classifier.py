@@ -195,37 +195,39 @@ class PhaseVerifyPipeline(L.LightningModule):
     # ---------------------------------------------------------------------
 
     def _patch_mix_contrastive(self, batch) -> torch.Tensor:
-        """Pair-up batch, T-Patch-Mix at AST input level, InfoNCE on CLS embeddings."""
-        audio = batch['audio']                                                    # [B, T_samp]
+        """Pair-up batch, T-Patch-Mix at AST input level, InfoNCE on CLS embeddings.
+
+        Memory-efficient: A and B encoder forwards run under no_grad (we only
+        need their CLS embeddings as targets for the InfoNCE positive pairs).
+        Only the MIXED forward retains gradient -- that's what propagates
+        contrastive signal back to LoRA + aggregator + heads.
+        """
+        audio = batch['audio']
         B = audio.shape[0]
         if B < 2:
             return audio.sum() * 0.0
 
-        # Get input_values + CLS for the original batch (a)
-        _, cls_a, input_values_a = self.encoder.forward_with_cls(audio, return_input_values=True)
+        # No-grad reference forwards for source CLS embeddings + input_values
+        with torch.no_grad():
+            _, cls_a, input_values_a = self.encoder.forward_with_cls(audio, return_input_values=True)
+            perm = torch.randperm(B, device=audio.device)
+            audio_b = audio[perm]
+            _, cls_b, input_values_b = self.encoder.forward_with_cls(audio_b, return_input_values=True)
 
-        # Permute to get partner batch (b)
-        perm = torch.randperm(B, device=audio.device)
-        audio_b = audio[perm]
-        _, cls_b, input_values_b = self.encoder.forward_with_cls(audio_b, return_input_values=True)
-
-        # Patch-Mix at the input level. input_values shape: [B, n_windows, T_step, n_mels]
-        # We mix the FIRST window only to keep things tractable; AST sees mostly the
-        # first window for short clips anyway.
-        iv_a_first = input_values_a[:, 0, :, :]                                  # [B, T_step, n_mels]
+        # Patch-mix the mel inputs (no grad needed -- they're constants)
+        iv_a_first = input_values_a[:, 0, :, :]
         iv_b_first = input_values_b[:, 0, :, :]
         mix_ratio = sample_mix_ratio(self.patchmix_alpha)
         mixed_first, _, _, _ = t_patch_mix(iv_a_first, iv_b_first, 1.0 - mix_ratio)
-
-        # Replace first window of A's input_values with the mixed version
         mixed_iv = input_values_a.clone()
         mixed_iv[:, 0, :, :] = mixed_first
 
-        # Encode mixed
+        # Only the MIXED encoder forward retains gradient
         _, cls_mixed = self.encoder.encode_input_values(mixed_iv)
 
-        # Contrastive loss
-        return self.patchmix_head(cls_mixed, cls_a, cls_b)
+        # cls_a and cls_b are detached (already no_grad) so the contrastive loss
+        # propagates only through cls_mixed -> encoder LoRA + projection head
+        return self.patchmix_head(cls_mixed, cls_a.detach(), cls_b.detach())
 
     # ---------------------------------------------------------------------
     # Training / validation steps
