@@ -51,6 +51,13 @@ class PerCyclePipeline(L.LightningModule):
             use_spec_augment=bool(getattr(cfg.encoder, 'use_spec_augment', False)),
             backbone_pth=backbone_pth,
         )
+        # Enable gradient checkpointing on AST when fine-tuning -- saves activation memory
+        if not bool(cfg.encoder.freeze):
+            try:
+                self.encoder.model.gradient_checkpointing_enable()
+                print('[PerCyclePipeline] enabled AST gradient_checkpointing for fine-tune')
+            except Exception as e:
+                print(f'[PerCyclePipeline] gradient_checkpointing not available: {e}')
         self.dropout = nn.Dropout(0.1)
         self.head = nn.Linear(self.encoder.d_model, self.n_findings)
 
@@ -63,19 +70,35 @@ class PerCyclePipeline(L.LightningModule):
             self.finding_class_weights = None
 
         self.label_smoothing = float(getattr(cfg.training, 'label_smoothing', 0.0))
+        self.use_focal = bool(getattr(cfg.training, 'use_focal', False))
+        self.focal_gamma = float(getattr(cfg.training, 'focal_gamma', 2.0))
 
     def forward(self, audio: torch.Tensor) -> torch.Tensor:
         # Use the encoder's CLS extraction
         _, cls = self.encoder.forward_with_cls(audio)         # [B, d_model]
         return self.head(self.dropout(cls))                   # [B, n_findings]
 
+    def _focal_loss(self, logits, targets, weight=None, gamma=2.0):
+        """Multi-class focal loss with optional class weights."""
+        ce = F.cross_entropy(logits, targets, weight=weight, reduction='none')
+        p_t = torch.exp(-ce)
+        focal = ((1.0 - p_t) ** gamma) * ce
+        return focal.mean()
+
     def _step(self, batch, stage: str):
         logits = self(batch['audio'])
-        loss = F.cross_entropy(
-            logits, batch['finding'],
-            weight=self.finding_class_weights,
-            label_smoothing=self.label_smoothing,
-        )
+        if self.use_focal:
+            loss = self._focal_loss(
+                logits, batch['finding'],
+                weight=self.finding_class_weights,
+                gamma=self.focal_gamma,
+            )
+        else:
+            loss = F.cross_entropy(
+                logits, batch['finding'],
+                weight=self.finding_class_weights,
+                label_smoothing=self.label_smoothing,
+            )
         acc = (logits.argmax(dim=-1) == batch['finding']).float().mean()
         bsz = batch['audio'].shape[0]
         self.log(f'{stage}/loss', loss, on_epoch=True, prog_bar=(stage == 'train'), batch_size=bsz)
@@ -155,11 +178,27 @@ def build_per_cycle_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     )
 
 
-def main(seed_override=None, run_name_override=None):
+def main(seed_override=None, run_name_override=None,
+         finetune=False, use_focal=False, strong_weights=False):
     cfg = build_cfg('lung')
     seed = int(seed_override) if seed_override is not None else int(getattr(cfg.training, 'seed', 42))
     L.seed_everything(seed, workers=True)
     torch.set_float32_matmul_precision('high')
+
+    # Apply CLI overrides for v8b experiments
+    if finetune:
+        cfg.encoder.freeze = False
+        cfg.training.lr = 2.0e-5            # very low for full fine-tune
+        cfg.training.weight_decay = 0.01
+        cfg.training.per_cycle_batch_size = 16  # halve due to memory
+        cfg.training.epochs = 20            # fewer epochs to limit overfit
+        cfg.training.warmup_epochs = 2
+        cfg.training.label_smoothing = 0.1
+    if use_focal:
+        cfg.training.use_focal = True
+        cfg.training.focal_gamma = 2.0
+    if strong_weights:
+        cfg.labels.finding_weights = [0.4, 0.7, 1.5, 2.4]   # more aggressive than [0.7, 0.85, 1.1, 1.35]
 
     dm = PerCycleDataModule(
         dataset_name=cfg.dataset.name,
@@ -191,5 +230,13 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--seed', type=int, default=None)
     p.add_argument('--run-name', default=None)
+    p.add_argument('--finetune', action='store_true',
+                   help='Full fine-tune of encoder (Path B) -- override freeze=False, lr=2e-5')
+    p.add_argument('--focal', action='store_true',
+                   help='Use focal loss (Path C component)')
+    p.add_argument('--strong-weights', action='store_true',
+                   help='Use stronger class weights [0.4, 0.7, 1.5, 2.4] (Path C component)')
     args = p.parse_args()
-    main(seed_override=args.seed, run_name_override=args.run_name)
+    main(seed_override=args.seed, run_name_override=args.run_name,
+         finetune=args.finetune, use_focal=args.focal,
+         strong_weights=args.strong_weights)
