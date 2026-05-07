@@ -81,27 +81,31 @@ class ResAdapter(nn.Module):
         return self.up(self.act(self.down(x)))
 
 
-def _patched_ast_layer_forward(self, hidden_states, head_mask=None, output_attentions=False):
+def _patched_ast_layer_forward(self, hidden_states, head_mask=None, output_attentions=False, **kwargs):
     """ASTLayer forward with LungAdapter hooks injected.
 
-    Original AST flow (pre-norm):
-      1. attn_out = attention(layernorm_before(x), ...)
-      2. h = attn_out + x                                  (residual)
-      3. mlp_in = layernorm_after(h)
-      4. mlp_out = output(intermediate(mlp_in), h)         (residual inside output)
-      5. return mlp_out
-
-    With LungAdapter:
-      2'. h = attn_out + attn_adapter(attn_out) + x
-      4'. mlp_out = output(intermediate(mlp_in), h) + res_adapter(mlp_in)
+    Tolerates both transformers 4.x and 5.x ASTAttention signatures (the
+    `output_attentions` kwarg was removed in 5.x).
     """
-    self_attention_outputs = self.attention(
-        self.layernorm_before(hidden_states),
-        head_mask,
-        output_attentions=output_attentions,
-    )
-    attention_output = self_attention_outputs[0]
-    outputs = self_attention_outputs[1:]
+    # Call attention with whatever kwargs it accepts in this version
+    norm_in = self.layernorm_before(hidden_states)
+    try:
+        self_attention_outputs = self.attention(
+            norm_in, head_mask, output_attentions=output_attentions,
+        )
+    except TypeError:
+        try:
+            self_attention_outputs = self.attention(norm_in, head_mask)
+        except TypeError:
+            self_attention_outputs = self.attention(norm_in)
+
+    # Normalize return shape: tuple in 4.x, sometimes just tensor in 5.x
+    if isinstance(self_attention_outputs, tuple):
+        attention_output = self_attention_outputs[0]
+        outputs = self_attention_outputs[1:]
+    else:
+        attention_output = self_attention_outputs
+        outputs = ()
 
     # AttentionAdapter contribution
     attention_output = attention_output + self._attn_adapter(attention_output)
@@ -112,7 +116,13 @@ def _patched_ast_layer_forward(self, hidden_states, head_mask=None, output_atten
     # MLP block (pre-norm)
     layer_norm_after = self.layernorm_after(hidden_states)
     mlp_intermediate = self.intermediate(layer_norm_after)
-    mlp_output = self.output(mlp_intermediate, hidden_states)
+    # `output` in transformers 4.x takes (intermediate_output, attention_output)
+    # but the signature also varies; handle both
+    try:
+        mlp_output = self.output(mlp_intermediate, hidden_states)
+    except TypeError:
+        mlp_output = self.output(mlp_intermediate)
+        mlp_output = mlp_output + hidden_states     # add residual manually
 
     # ResAdapter parallel to MLP (operating on the same pre-norm input)
     mlp_output = mlp_output + self._res_adapter(layer_norm_after)
