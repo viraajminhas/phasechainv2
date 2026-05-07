@@ -88,9 +88,10 @@ class ASTEncoder(nn.Module):
         lora_alpha: int = 16,
         lora_dropout: float = 0.05,
         use_spec_augment: bool = False,
-        use_lung_adapter: bool = False,           # NEW (Wave 2)
+        use_lung_adapter: bool = False,           # Wave 2
         lung_adapter_dim: int = 16,
         lung_res_ratio: float = 0.15,
+        backbone_pth: Optional[str] = None,       # NEW: path to a pretrained .pth to overlay
     ):
         super().__init__()
         self.feature_extractor = AutoFeatureExtractor.from_pretrained(hf_id, cache_dir=cache_dir)
@@ -105,6 +106,11 @@ class ASTEncoder(nn.Module):
         self.frames_per_sec = self.n_time_patches / self.NATIVE_WINDOW_SEC
 
         self.use_spec_augment = bool(use_spec_augment)
+
+        # Optionally overlay a pretrained backbone (e.g. Atakanisik/ICBHI-AST-SAM).
+        # Done BEFORE LoRA / freezing so the new weights aren't overridden.
+        if backbone_pth:
+            self._load_backbone_overlay(backbone_pth)
 
         if use_lung_adapter:
             # LungAdapter mode: AttentionAdapter + ResAdapter per layer
@@ -141,6 +147,61 @@ class ASTEncoder(nn.Module):
     @property
     def is_frozen(self) -> bool:
         return not any(p.requires_grad for p in self.parameters())
+
+    def _load_backbone_overlay(self, ckpt_path: str):
+        """Load AST encoder weights from a pretrained .pth (e.g. ICBHI-AST-SAM).
+
+        The checkpoint may have a classifier head we don't need; we strip those
+        keys and load the rest with strict=False so HF AST's expected keys
+        get filled and any extras are ignored.
+
+        Tries multiple key prefixes since different repos save with slightly
+        different naming.
+        """
+        if not os.path.isfile(ckpt_path):
+            raise FileNotFoundError(f'Backbone checkpoint not found: {ckpt_path}')
+        state = torch.load(ckpt_path, map_location='cpu', weights_only=False)
+        if isinstance(state, dict):
+            for key in ('state_dict', 'model', 'model_state_dict'):
+                if key in state and isinstance(state[key], dict):
+                    state = state[key]
+                    break
+
+        # Try a few key remappings -- different repos prefix differently
+        candidates = [state]
+        if any(k.startswith('module.') for k in state.keys()):
+            candidates.append({k[len('module.'):]: v for k, v in state.items()
+                               if k.startswith('module.')})
+        if any(k.startswith('encoder.') for k in state.keys()):
+            candidates.append({k[len('encoder.'):]: v for k, v in state.items()
+                               if k.startswith('encoder.')})
+
+        best_loaded = -1
+        best_state = None
+        for c in candidates:
+            # Drop classifier head keys
+            filtered = {k: v for k, v in c.items()
+                        if not k.startswith('classifier.') and not k.startswith('head.')}
+            try:
+                missing, unexpected = self.model.load_state_dict(filtered, strict=False)
+                n_loaded = len(filtered) - len(unexpected)
+                if n_loaded > best_loaded:
+                    best_loaded = n_loaded
+                    best_state = filtered
+            except Exception as e:
+                continue
+
+        if best_state is None:
+            raise RuntimeError(f'Could not load any state_dict variant from {ckpt_path}')
+
+        # Apply the best variant
+        missing, unexpected = self.model.load_state_dict(best_state, strict=False)
+        print(f'[backbone] Overlaid {len(best_state) - len(unexpected)} keys from {ckpt_path}')
+        if missing:
+            print(f'  {len(missing)} missing keys (expected for classifier-only ckpts), '
+                  f'first 3: {list(missing)[:3]}')
+        if unexpected:
+            print(f'  {len(unexpected)} unexpected keys, first 3: {list(unexpected)[:3]}')
 
     def _extract(self, windows: torch.Tensor) -> torch.Tensor:
         """[N, window_samples] -> [N, n_time_patches, D] (freq-pooled)."""

@@ -57,6 +57,9 @@ class PhaseVerifyPipeline(L.LightningModule):
         lora_r = int(getattr(cfg.encoder, 'lora_r', 0))
         use_lung_adapter = bool(getattr(cfg.encoder, 'use_lung_adapter', False))
         use_spec_aug = bool(getattr(cfg.encoder, 'use_spec_augment', False))
+        backbone_pth = getattr(cfg.encoder, 'backbone_pth', None)
+        if backbone_pth in ('', 'null', None):
+            backbone_pth = None
         self.encoder = ASTEncoder(
             hf_id=cfg.encoder.hf_id,
             cache_dir=cfg.encoder.cache_dir,
@@ -68,6 +71,7 @@ class PhaseVerifyPipeline(L.LightningModule):
             use_lung_adapter=use_lung_adapter,
             lung_adapter_dim=int(getattr(cfg.encoder, 'lung_adapter_dim', 16)),
             lung_res_ratio=float(getattr(cfg.encoder, 'lung_res_ratio', 0.15)),
+            backbone_pth=backbone_pth,
         )
         # num_layers may be absent in older base.yaml -- default to 1
         n_layers = int(cfg.aggregator.get('num_layers', 1)) if hasattr(cfg.aggregator, 'get') else int(getattr(cfg.aggregator, 'num_layers', 1))

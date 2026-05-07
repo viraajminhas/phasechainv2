@@ -64,7 +64,7 @@ training:
     finding:    2.0
     diagnosis:  0.5
     supcon:     0.0
-    patchmix:   1.0                   # NEW (Wave 3): InfoNCE on Patch-Mixed CLS
+    patchmix:   0.0                   # disabled with frozen pretrained backbone
   supcon_temperature: 0.1
   patchmix_alpha: 0.5                 # Beta(0.5, 0.5) per Patch-Mix CL paper
   patchmix_temperature: 0.06          # InfoNCE temperature, paper default
@@ -84,13 +84,16 @@ aggregator:
   dropout: 0.15
 
 encoder:
-  # v6.1: LoRA (works) + Patch-Mix CL + SpecAugment.
-  # LungAdapter shelved -- transformers 5.x ASTLayer internals broke our
-  # monkey-patching; will revisit if Patch-Mix CL doesn't close the gap.
-  lora_r: 8
+  # v7: ICBHI-AST-SAM pretrained backbone (Atakanisik 2025, ICBHI 0.6810)
+  # overlaid on top of HF AudioSet-pretrained AST. Encoder is FROZEN; only
+  # our cycle aggregator + heads + PRM train. This brings their 0.68 ICBHI
+  # score as our backbone "for free".
+  backbone_pth: checkpoints/sam_backbone/best_sota_model.pth
+  freeze: true
+  lora_r: 0                            # disable LoRA (backbone already optimized)
   lora_alpha: 16
   lora_dropout: 0.05
-  use_spec_augment: true
+  use_spec_augment: false              # backbone was trained with its own aug; don't add more
   use_lung_adapter: false
   lung_adapter_dim: 16
   lung_res_ratio: 0.15
