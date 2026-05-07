@@ -10,15 +10,17 @@ Metrics: ICBHI score = (Sp + Se) / 2 on the cycle-level 4-class task.
 
 Usage:
     python -m training.train_per_cycle --seed 42 --run-name icbhi_pc_seed42
-    python -m training.multi_seed lung --run-prefix icbhi_pc --seeds 42 123 456 \
-        --entry-point training.train_per_cycle
+
+    # v10: full Atakanisik recipe + RepAugment
+    python -m training.train_per_cycle --seed 42 --run-name icbhi_v10_seed42 \\
+        --finetune --sam --repaugment --cyclic-pad --oversample
 """
 
 from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Dict
+from typing import Dict, Optional
 
 import torch
 import torch.nn as nn
@@ -28,6 +30,8 @@ from omegaconf import OmegaConf, DictConfig
 
 from models.encoder import ASTEncoder
 from models.ldam_loss import LDAMLoss
+from models.sam_optimizer import SAM
+from models.repaugment import RepAugment
 from data.per_cycle import PerCycleDataModule, DEFAULT_CLIP_SEC
 from training.train_classifier import build_cfg
 
@@ -79,9 +83,35 @@ class PerCyclePipeline(L.LightningModule):
         self.ldam_max_m = float(getattr(cfg.training, 'ldam_max_m', 0.5))
         self.ldam_scale = float(getattr(cfg.training, 'ldam_scale', 30.0))
 
-    def forward(self, audio: torch.Tensor) -> torch.Tensor:
+        # SAM optimizer (manual optimization)
+        self.use_sam = bool(getattr(cfg.training, 'use_sam', False))
+        self.sam_rho = float(getattr(cfg.training, 'sam_rho', 0.05))
+        if self.use_sam:
+            # Lightning needs manual optimization for SAM's two-step procedure
+            self.automatic_optimization = False
+
+        # RepAugment (Kim EMBC 2024) -- representation-level masking + minority noise
+        self.use_repaugment = bool(getattr(cfg.training, 'use_repaugment', False))
+        if self.use_repaugment:
+            minority = list(getattr(cfg.training, 'repaug_minority_classes', [2, 3]))
+            self.repaugment = RepAugment(
+                n_mask_bands=int(getattr(cfg.training, 'repaug_mask_bands', 2)),
+                mask_band_len=int(getattr(cfg.training, 'repaug_mask_len', 96)),
+                mask_p=float(getattr(cfg.training, 'repaug_mask_p', 0.5)),
+                minority_classes=minority,
+                gen_sigma=float(getattr(cfg.training, 'repaug_gen_sigma', 1.0)),
+                gen_p=float(getattr(cfg.training, 'repaug_gen_p', 0.5)),
+            )
+        else:
+            self.repaugment = None
+
+    def forward(self, audio: torch.Tensor,
+                labels: Optional[torch.Tensor] = None,
+                apply_repaug: bool = False) -> torch.Tensor:
         # Use the encoder's CLS extraction
         _, cls = self.encoder.forward_with_cls(audio)         # [B, d_model]
+        if apply_repaug and self.repaugment is not None:
+            cls = self.repaugment(cls, labels)
         return self.head(self.dropout(cls))                   # [B, n_findings]
 
     def _focal_loss(self, logits, targets, weight=None, gamma=2.0):
@@ -91,22 +121,24 @@ class PerCyclePipeline(L.LightningModule):
         focal = ((1.0 - p_t) ** gamma) * ce
         return focal.mean()
 
-    def _step(self, batch, stage: str):
-        logits = self(batch['audio'])
+    def _compute_loss(self, logits, targets):
         if self.use_ldam and self.ldam_loss is not None:
-            loss = self.ldam_loss(logits, batch['finding'])
-        elif self.use_focal:
-            loss = self._focal_loss(
-                logits, batch['finding'],
+            return self.ldam_loss(logits, targets)
+        if self.use_focal:
+            return self._focal_loss(
+                logits, targets,
                 weight=self.finding_class_weights,
                 gamma=self.focal_gamma,
             )
-        else:
-            loss = F.cross_entropy(
-                logits, batch['finding'],
-                weight=self.finding_class_weights,
-                label_smoothing=self.label_smoothing,
-            )
+        return F.cross_entropy(
+            logits, targets,
+            weight=self.finding_class_weights,
+            label_smoothing=self.label_smoothing,
+        )
+
+    def _step(self, batch, stage: str, apply_repaug: bool = False):
+        logits = self(batch['audio'], labels=batch['finding'], apply_repaug=apply_repaug)
+        loss = self._compute_loss(logits, batch['finding'])
         acc = (logits.argmax(dim=-1) == batch['finding']).float().mean()
         bsz = batch['audio'].shape[0]
         self.log(f'{stage}/loss', loss, on_epoch=True, prog_bar=(stage == 'train'), batch_size=bsz)
@@ -129,19 +161,58 @@ class PerCyclePipeline(L.LightningModule):
         return loss, logits
 
     def training_step(self, batch, batch_idx):
-        loss, _ = self._step(batch, 'train')
-        return loss
+        if not self.use_sam:
+            loss, _ = self._step(batch, 'train', apply_repaug=self.use_repaugment)
+            return loss
+
+        # Manual optimization: SAM two-step
+        opt = self.optimizers()
+        # Unwrap LightningOptimizer to reach SAM's custom first_step/second_step
+        sam = opt.optimizer if hasattr(opt, 'optimizer') else opt
+        sch = self.lr_schedulers()
+        grad_clip = float(self.cfg.training.grad_clip)
+
+        # Step 1: forward+backward at current weights, log here
+        loss1, _ = self._step(batch, 'train', apply_repaug=self.use_repaugment)
+        self.manual_backward(loss1)
+        if grad_clip > 0:
+            self.clip_gradients(opt, gradient_clip_val=grad_clip,
+                                gradient_clip_algorithm='norm')
+        sam.first_step(zero_grad=True)
+
+        # Step 2: forward+backward at perturbed weights, descend from there
+        logits2 = self(batch['audio'], labels=batch['finding'],
+                       apply_repaug=self.use_repaugment)
+        loss2 = self._compute_loss(logits2, batch['finding'])
+        self.manual_backward(loss2)
+        if grad_clip > 0:
+            self.clip_gradients(opt, gradient_clip_val=grad_clip,
+                                gradient_clip_algorithm='norm')
+        sam.second_step(zero_grad=True)
+
+        if sch is not None:
+            sch.step()
+        return loss1
 
     def validation_step(self, batch, batch_idx):
-        self._step(batch, 'val')
+        self._step(batch, 'val', apply_repaug=False)
 
     def configure_optimizers(self):
         params = [p for p in self.parameters() if p.requires_grad]
-        optimizer = torch.optim.AdamW(
-            params,
-            lr=float(self.cfg.training.lr),
-            weight_decay=float(self.cfg.training.weight_decay),
-        )
+        if self.use_sam:
+            optimizer = SAM(
+                params,
+                base_optimizer_cls=torch.optim.AdamW,
+                rho=self.sam_rho,
+                lr=float(self.cfg.training.lr),
+                weight_decay=float(self.cfg.training.weight_decay),
+            )
+        else:
+            optimizer = torch.optim.AdamW(
+                params,
+                lr=float(self.cfg.training.lr),
+                weight_decay=float(self.cfg.training.weight_decay),
+            )
         total_steps = max(int(self.trainer.estimated_stepping_batches), 1)
         warmup_epochs = int(getattr(self.cfg.training, 'warmup_epochs', 2))
         warmup_steps = max(int(warmup_epochs * total_steps / max(self.cfg.training.epochs, 1)), 1)
@@ -175,10 +246,13 @@ def build_per_cycle_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     )
     lr_cb = LearningRateMonitor(logging_interval='step')
     logger = CSVLogger(save_dir=cfg.paths.logs, name=run_name)
+    # In manual optimization mode, gradient_clip_val must be 0 (we clip manually)
+    use_sam = bool(getattr(cfg.training, 'use_sam', False))
+    grad_clip_trainer = 0 if use_sam else float(cfg.training.grad_clip)
     return L.Trainer(
         max_epochs=int(cfg.training.epochs),
         precision=cfg.training.precision,
-        gradient_clip_val=float(cfg.training.grad_clip),
+        gradient_clip_val=grad_clip_trainer,
         log_every_n_steps=10,
         callbacks=[ckpt_cb, lr_cb],
         logger=logger,
@@ -188,7 +262,8 @@ def build_per_cycle_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
 
 def main(seed_override=None, run_name_override=None,
          finetune=False, use_focal=False, strong_weights=False,
-         oversample=False, use_ldam=False):
+         oversample=False, use_ldam=False,
+         use_sam=False, use_repaugment=False, cyclic_pad=False):
     cfg = build_cfg('lung')
     seed = int(seed_override) if seed_override is not None else int(getattr(cfg.training, 'seed', 42))
     L.seed_everything(seed, workers=True)
@@ -217,6 +292,24 @@ def main(seed_override=None, run_name_override=None,
         # Disable focal when LDAM is on
         cfg.training.use_focal = False
 
+    # v10: SAM-paper recipe (Atakanisik 2025) + RepAugment
+    if use_sam:
+        cfg.training.use_sam = True
+        cfg.training.sam_rho = 0.05
+        # SAM doubles per-step compute -> halve batch size for memory headroom,
+        # lower LR slightly since perturbed gradients can be larger.
+        if finetune:
+            cfg.training.lr = 1.0e-5
+            cfg.training.per_cycle_batch_size = 8
+    if use_repaugment:
+        cfg.training.use_repaugment = True
+        cfg.training.repaug_mask_bands = 2
+        cfg.training.repaug_mask_len = 96      # ~1/8 of d_model=768
+        cfg.training.repaug_mask_p = 0.5
+        cfg.training.repaug_minority_classes = [2, 3]   # wheeze + both
+        cfg.training.repaug_gen_sigma = 1.0
+        cfg.training.repaug_gen_p = 0.5
+
     dm = PerCycleDataModule(
         dataset_name=cfg.dataset.name,
         batch_size=int(getattr(cfg.training, 'per_cycle_batch_size', 32)),
@@ -227,6 +320,7 @@ def main(seed_override=None, run_name_override=None,
         val_frac=float(getattr(cfg.training, 'val_frac', 0.20)),
         val_seed=int(getattr(cfg.training, 'val_seed', 42)),
         oversample=bool(oversample),
+        cyclic_pad=bool(cyclic_pad),
     )
     # LDAM needs class counts from training set
     dm.setup()
@@ -245,6 +339,12 @@ def main(seed_override=None, run_name_override=None,
     total = sum(p.numel() for p in pipeline.parameters())
     print(f'PerCycle: trainable / total params: {trainable/1e6:.2f}M / {total/1e6:.2f}M')
     print(f'Seed: {seed}')
+    if pipeline.use_sam:
+        print(f'[v10] SAM optimizer enabled (rho={pipeline.sam_rho}) -- 2x per-step compute')
+    if pipeline.use_repaugment:
+        print(f'[v10] RepAugment enabled (minority={pipeline.repaugment.minority_classes})')
+    if cyclic_pad:
+        print('[v10] cyclic padding enabled (audio repeat instead of zero-pad)')
 
     run_name = run_name_override or f'{cfg.dataset.name}_per_cycle'
     trainer = build_per_cycle_trainer(cfg, run_name)
@@ -269,8 +369,16 @@ if __name__ == '__main__':
                    help='Class-balanced WeightedRandomSampler')
     p.add_argument('--ldam', action='store_true',
                    help='Use LDAM loss (overrides focal/class-weights)')
+    p.add_argument('--sam', action='store_true',
+                   help='SAM optimizer (v10) -- Sharpness-Aware Minimization, 2x per-step cost')
+    p.add_argument('--repaugment', action='store_true',
+                   help='RepAugment (v10) -- representation masking + minority Gaussian noise')
+    p.add_argument('--cyclic-pad', action='store_true',
+                   help='Cyclic padding (v10) -- repeat audio to fill clip instead of zero-pad')
     args = p.parse_args()
     main(seed_override=args.seed, run_name_override=args.run_name,
          finetune=args.finetune, use_focal=args.focal,
          strong_weights=args.strong_weights,
-         oversample=args.oversample, use_ldam=args.ldam)
+         oversample=args.oversample, use_ldam=args.ldam,
+         use_sam=args.sam, use_repaugment=args.repaugment,
+         cyclic_pad=args.cyclic_pad)
