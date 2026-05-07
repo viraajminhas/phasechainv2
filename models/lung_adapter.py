@@ -81,6 +81,29 @@ class ResAdapter(nn.Module):
         return self.up(self.act(self.down(x)))
 
 
+def _unwrap_to_tensor(x):
+    """Recursively peel tuples / dataclasses / dicts to get the underlying tensor."""
+    seen = 0
+    while seen < 8:        # bounded loop
+        if torch.is_tensor(x):
+            return x
+        if isinstance(x, tuple):
+            x = x[0]
+        elif hasattr(x, 'last_hidden_state'):
+            x = x.last_hidden_state
+        elif isinstance(x, dict):
+            for k in ('last_hidden_state', 'hidden_states', 'output'):
+                if k in x:
+                    x = x[k]
+                    break
+            else:
+                raise ValueError(f'Could not extract tensor from dict with keys {list(x.keys())}')
+        else:
+            raise ValueError(f'Could not extract tensor from {type(x)!r}')
+        seen += 1
+    raise ValueError('Tensor unwrap exceeded depth limit')
+
+
 def _patched_ast_layer_forward(self, hidden_states, *args, **kwargs):
     """ASTLayer forward with LungAdapter hooks injected.
 
@@ -92,11 +115,12 @@ def _patched_ast_layer_forward(self, hidden_states, *args, **kwargs):
     norm_in = self.layernorm_before(hidden_states)
     self_attention_outputs = self.attention(norm_in)
 
+    # Robustly extract the attention output tensor
+    attention_output = _unwrap_to_tensor(self_attention_outputs)
+    # Preserve any auxiliary outputs (attentions, etc.) if present
     if isinstance(self_attention_outputs, tuple):
-        attention_output = self_attention_outputs[0]
         outputs = self_attention_outputs[1:]
     else:
-        attention_output = self_attention_outputs
         outputs = ()
 
     # AttentionAdapter contribution
