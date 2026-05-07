@@ -167,14 +167,13 @@ class ASTEncoder(nn.Module):
                     state = state[key]
                     break
 
-        # Try a few key remappings -- different repos prefix differently
+        # Try a few key remappings -- different repos prefix differently.
+        # Atakanisik/ICBHI-AST-SAM uses 'ast.' prefix for the encoder block.
         candidates = [state]
-        if any(k.startswith('module.') for k in state.keys()):
-            candidates.append({k[len('module.'):]: v for k, v in state.items()
-                               if k.startswith('module.')})
-        if any(k.startswith('encoder.') for k in state.keys()):
-            candidates.append({k[len('encoder.'):]: v for k, v in state.items()
-                               if k.startswith('encoder.')})
+        for prefix in ('module.', 'encoder.', 'ast.', 'audio_spectrogram_transformer.'):
+            if any(k.startswith(prefix) for k in state.keys()):
+                candidates.append({k[len(prefix):]: v for k, v in state.items()
+                                   if k.startswith(prefix)})
 
         best_loaded = -1
         best_state = None
