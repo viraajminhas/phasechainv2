@@ -78,6 +78,9 @@ training:
   val_frac: 0.20
   val_seed: 42
   seed: 42                            # default; multi_seed runner overrides per-seed
+  # Per-cycle pipeline overrides (used by training/train_per_cycle.py)
+  per_cycle_batch_size: 32
+  per_cycle_clip_sec: 8.0
 
 aggregator:
   num_layers: 2

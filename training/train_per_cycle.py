@@ -1,0 +1,195 @@
+"""SAM-style per-cycle ICBHI training.
+
+Direct AST encoder + linear classifier on each cycle. No cycle aggregator,
+no recording-level structure. Replicates the input distribution of the
+ICBHI-AST-SAM (Atakanisik et al. 2025) checkpoint -- which was trained on
+per-cycle clips -- so we get full benefit of their pretrained backbone.
+
+Loss: weighted cross-entropy on 4-class finding labels.
+Metrics: ICBHI score = (Sp + Se) / 2 on the cycle-level 4-class task.
+
+Usage:
+    python -m training.train_per_cycle --seed 42 --run-name icbhi_pc_seed42
+    python -m training.multi_seed lung --run-prefix icbhi_pc --seeds 42 123 456 \
+        --entry-point training.train_per_cycle
+"""
+
+from __future__ import annotations
+import argparse
+import os
+import sys
+from typing import Dict
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import lightning as L
+from omegaconf import OmegaConf, DictConfig
+
+from models.encoder import ASTEncoder
+from data.per_cycle import PerCycleDataModule, DEFAULT_CLIP_SEC
+from training.train_classifier import build_cfg
+
+
+class PerCyclePipeline(L.LightningModule):
+    def __init__(self, cfg: DictConfig):
+        super().__init__()
+        self.save_hyperparameters(OmegaConf.to_container(cfg, resolve=True))
+        self.cfg = cfg
+        self.n_findings = int(cfg.labels.n_findings)
+
+        backbone_pth = getattr(cfg.encoder, 'backbone_pth', None)
+        if backbone_pth in ('', 'null', None):
+            backbone_pth = None
+        self.encoder = ASTEncoder(
+            hf_id=cfg.encoder.hf_id,
+            cache_dir=cfg.encoder.cache_dir,
+            freeze=bool(cfg.encoder.freeze),
+            lora_r=int(getattr(cfg.encoder, 'lora_r', 0)),
+            lora_alpha=int(getattr(cfg.encoder, 'lora_alpha', 16)),
+            lora_dropout=float(getattr(cfg.encoder, 'lora_dropout', 0.05)),
+            use_spec_augment=bool(getattr(cfg.encoder, 'use_spec_augment', False)),
+            backbone_pth=backbone_pth,
+        )
+        self.dropout = nn.Dropout(0.1)
+        self.head = nn.Linear(self.encoder.d_model, self.n_findings)
+
+        # Class weights
+        weights = getattr(cfg.labels, 'finding_weights', None)
+        if weights is not None:
+            w = torch.tensor(list(weights), dtype=torch.float32)
+            self.register_buffer('finding_class_weights', w)
+        else:
+            self.finding_class_weights = None
+
+        self.label_smoothing = float(getattr(cfg.training, 'label_smoothing', 0.0))
+
+    def forward(self, audio: torch.Tensor) -> torch.Tensor:
+        # Use the encoder's CLS extraction
+        _, cls = self.encoder.forward_with_cls(audio)         # [B, d_model]
+        return self.head(self.dropout(cls))                   # [B, n_findings]
+
+    def _step(self, batch, stage: str):
+        logits = self(batch['audio'])
+        loss = F.cross_entropy(
+            logits, batch['finding'],
+            weight=self.finding_class_weights,
+            label_smoothing=self.label_smoothing,
+        )
+        acc = (logits.argmax(dim=-1) == batch['finding']).float().mean()
+        bsz = batch['audio'].shape[0]
+        self.log(f'{stage}/loss', loss, on_epoch=True, prog_bar=(stage == 'train'), batch_size=bsz)
+        self.log(f'{stage}/finding_acc', acc, on_epoch=True, prog_bar=(stage == 'val'), batch_size=bsz)
+
+        if stage == 'val':
+            # Per-class accuracy for ICBHI score-style monitoring
+            with torch.no_grad():
+                preds = logits.argmax(dim=-1)
+                tgt = batch['finding']
+                # Compute per-step ICBHI-style: Sp = recall(0); Se = recall(1,2,3)
+                normal_mask = tgt == 0
+                abnormal_mask = tgt > 0
+                if normal_mask.any():
+                    sp = (preds[normal_mask] == 0).float().mean()
+                    self.log('val/specificity_batch', sp, on_epoch=True, batch_size=bsz)
+                if abnormal_mask.any():
+                    se = (preds[abnormal_mask] == tgt[abnormal_mask]).float().mean()
+                    self.log('val/sensitivity_batch', se, on_epoch=True, batch_size=bsz)
+        return loss, logits
+
+    def training_step(self, batch, batch_idx):
+        loss, _ = self._step(batch, 'train')
+        return loss
+
+    def validation_step(self, batch, batch_idx):
+        self._step(batch, 'val')
+
+    def configure_optimizers(self):
+        params = [p for p in self.parameters() if p.requires_grad]
+        optimizer = torch.optim.AdamW(
+            params,
+            lr=float(self.cfg.training.lr),
+            weight_decay=float(self.cfg.training.weight_decay),
+        )
+        total_steps = max(int(self.trainer.estimated_stepping_batches), 1)
+        warmup_epochs = int(getattr(self.cfg.training, 'warmup_epochs', 2))
+        warmup_steps = max(int(warmup_epochs * total_steps / max(self.cfg.training.epochs, 1)), 1)
+        warmup = torch.optim.lr_scheduler.LinearLR(
+            optimizer, start_factor=0.01, end_factor=1.0, total_iters=warmup_steps,
+        )
+        cosine = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=max(total_steps - warmup_steps, 1),
+        )
+        scheduler = torch.optim.lr_scheduler.SequentialLR(
+            optimizer, schedulers=[warmup, cosine], milestones=[warmup_steps],
+        )
+        return {
+            'optimizer': optimizer,
+            'lr_scheduler': {'scheduler': scheduler, 'interval': 'step'},
+        }
+
+
+def build_per_cycle_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
+    from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor
+    from lightning.pytorch.loggers import CSVLogger
+
+    ckpt_cb = ModelCheckpoint(
+        dirpath=os.path.join(cfg.paths.checkpoints, run_name),
+        filename='epoch={epoch:02d}-finding_acc={val/finding_acc:.3f}',
+        monitor='val/finding_acc',
+        mode='max',
+        save_top_k=2,
+        save_last=True,
+        auto_insert_metric_name=False,
+    )
+    lr_cb = LearningRateMonitor(logging_interval='step')
+    logger = CSVLogger(save_dir=cfg.paths.logs, name=run_name)
+    return L.Trainer(
+        max_epochs=int(cfg.training.epochs),
+        precision=cfg.training.precision,
+        gradient_clip_val=float(cfg.training.grad_clip),
+        log_every_n_steps=10,
+        callbacks=[ckpt_cb, lr_cb],
+        logger=logger,
+        enable_progress_bar=True,
+    )
+
+
+def main(seed_override=None, run_name_override=None):
+    cfg = build_cfg('lung')
+    seed = int(seed_override) if seed_override is not None else int(getattr(cfg.training, 'seed', 42))
+    L.seed_everything(seed, workers=True)
+    torch.set_float32_matmul_precision('high')
+
+    dm = PerCycleDataModule(
+        dataset_name=cfg.dataset.name,
+        batch_size=int(getattr(cfg.training, 'per_cycle_batch_size', 32)),
+        num_workers=int(cfg.training.num_workers),
+        clip_sec=float(getattr(cfg.training, 'per_cycle_clip_sec', DEFAULT_CLIP_SEC)),
+        target_sr=int(cfg.audio.sample_rate),
+        use_val_split=bool(getattr(cfg.training, 'use_val_split', False)),
+        val_frac=float(getattr(cfg.training, 'val_frac', 0.20)),
+        val_seed=int(getattr(cfg.training, 'val_seed', 42)),
+    )
+
+    pipeline = PerCyclePipeline(cfg)
+    trainable = sum(p.numel() for p in pipeline.parameters() if p.requires_grad)
+    total = sum(p.numel() for p in pipeline.parameters())
+    print(f'PerCycle: trainable / total params: {trainable/1e6:.2f}M / {total/1e6:.2f}M')
+    print(f'Seed: {seed}')
+
+    run_name = run_name_override or f'{cfg.dataset.name}_per_cycle'
+    trainer = build_per_cycle_trainer(cfg, run_name)
+    trainer.fit(pipeline, datamodule=dm)
+    print('\nFinal val:')
+    for k in ('val/loss', 'val/finding_acc', 'val/sensitivity_batch', 'val/specificity_batch'):
+        if k in trainer.callback_metrics:
+            print(f'  {k}: {trainer.callback_metrics[k].item():.4f}')
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser()
+    p.add_argument('--seed', type=int, default=None)
+    p.add_argument('--run-name', default=None)
+    args = p.parse_args()
+    main(seed_override=args.seed, run_name_override=args.run_name)
