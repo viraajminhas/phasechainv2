@@ -81,25 +81,17 @@ class ResAdapter(nn.Module):
         return self.up(self.act(self.down(x)))
 
 
-def _patched_ast_layer_forward(self, hidden_states, head_mask=None, output_attentions=False, **kwargs):
+def _patched_ast_layer_forward(self, hidden_states, *args, **kwargs):
     """ASTLayer forward with LungAdapter hooks injected.
 
-    Tolerates both transformers 4.x and 5.x ASTAttention signatures (the
-    `output_attentions` kwarg was removed in 5.x).
+    Designed for transformers 5.x where ASTLayer.forward only takes
+    hidden_states. Extra positional/kwargs args are accepted (for
+    backwards compat with 4.x callers like `head_mask`, `output_attentions`)
+    but ignored when calling the attention/output submodules.
     """
-    # Call attention with whatever kwargs it accepts in this version
     norm_in = self.layernorm_before(hidden_states)
-    try:
-        self_attention_outputs = self.attention(
-            norm_in, head_mask, output_attentions=output_attentions,
-        )
-    except TypeError:
-        try:
-            self_attention_outputs = self.attention(norm_in, head_mask)
-        except TypeError:
-            self_attention_outputs = self.attention(norm_in)
+    self_attention_outputs = self.attention(norm_in)
 
-    # Normalize return shape: tuple in 4.x, sometimes just tensor in 5.x
     if isinstance(self_attention_outputs, tuple):
         attention_output = self_attention_outputs[0]
         outputs = self_attention_outputs[1:]
@@ -116,13 +108,14 @@ def _patched_ast_layer_forward(self, hidden_states, head_mask=None, output_atten
     # MLP block (pre-norm)
     layer_norm_after = self.layernorm_after(hidden_states)
     mlp_intermediate = self.intermediate(layer_norm_after)
-    # `output` in transformers 4.x takes (intermediate_output, attention_output)
-    # but the signature also varies; handle both
+    # `output` in 4.x takes (intermediate_output, residual_input);
+    # in 5.x it might take just (intermediate_output) and apply residual outside
     try:
         mlp_output = self.output(mlp_intermediate, hidden_states)
     except TypeError:
         mlp_output = self.output(mlp_intermediate)
-        mlp_output = mlp_output + hidden_states     # add residual manually
+        if mlp_output.shape == hidden_states.shape:
+            mlp_output = mlp_output + hidden_states
 
     # ResAdapter parallel to MLP (operating on the same pre-norm input)
     mlp_output = mlp_output + self._res_adapter(layer_norm_after)
