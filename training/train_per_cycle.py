@@ -171,13 +171,15 @@ class PerCyclePipeline(L.LightningModule):
         sam = opt.optimizer if hasattr(opt, 'optimizer') else opt
         sch = self.lr_schedulers()
         grad_clip = float(self.cfg.training.grad_clip)
+        # Lightning's self.clip_gradients() refuses when Trainer(gradient_clip_val=0),
+        # so bypass it and clip directly with torch.nn.utils.clip_grad_norm_.
+        trainable = [p for p in self.parameters() if p.requires_grad]
 
         # Step 1: forward+backward at current weights, log here
         loss1, _ = self._step(batch, 'train', apply_repaug=self.use_repaugment)
         self.manual_backward(loss1)
         if grad_clip > 0:
-            self.clip_gradients(opt, gradient_clip_val=grad_clip,
-                                gradient_clip_algorithm='norm')
+            torch.nn.utils.clip_grad_norm_(trainable, max_norm=grad_clip)
         sam.first_step(zero_grad=True)
 
         # Step 2: forward+backward at perturbed weights, descend from there
@@ -186,8 +188,7 @@ class PerCyclePipeline(L.LightningModule):
         loss2 = self._compute_loss(logits2, batch['finding'])
         self.manual_backward(loss2)
         if grad_clip > 0:
-            self.clip_gradients(opt, gradient_clip_val=grad_clip,
-                                gradient_clip_algorithm='norm')
+            torch.nn.utils.clip_grad_norm_(trainable, max_norm=grad_clip)
         sam.second_step(zero_grad=True)
 
         if sch is not None:
