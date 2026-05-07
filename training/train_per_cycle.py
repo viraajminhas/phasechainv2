@@ -236,14 +236,20 @@ def build_per_cycle_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     from lightning.pytorch.callbacks import ModelCheckpoint, LearningRateMonitor
     from lightning.pytorch.loggers import CSVLogger
 
+    # Slash-free filename (val/finding_acc with the slash in the format placeholder
+    # has been flaky on some Lightning versions) + explicit val-driven checkpointing
+    # so manual-opt mode (used by SAM in v10) doesn't silently skip top-k saves.
+    # The val accuracy is still the monitor; the value lives in the metrics CSV.
     ckpt_cb = ModelCheckpoint(
         dirpath=os.path.join(cfg.paths.checkpoints, run_name),
-        filename='epoch={epoch:02d}-finding_acc={val/finding_acc:.3f}',
+        filename='best-epoch{epoch:02d}',
         monitor='val/finding_acc',
         mode='max',
         save_top_k=2,
         save_last=True,
         auto_insert_metric_name=False,
+        every_n_epochs=1,
+        save_on_train_epoch_end=False,   # checkpoint AFTER validation, not after train
     )
     lr_cb = LearningRateMonitor(logging_interval='step')
     logger = CSVLogger(save_dir=cfg.paths.logs, name=run_name)
