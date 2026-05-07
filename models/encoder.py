@@ -191,6 +191,97 @@ class ASTEncoder(nn.Module):
         feats = feats.view(B, n_windows * self.n_time_patches, self.d_model)
         return feats
 
+    def forward_with_cls(
+        self,
+        audio: torch.Tensor,
+        return_input_values: bool = False,
+    ):
+        """Variant that also returns the AST CLS-token embedding (per audio sample).
+
+        Used by Patch-Mix CL: we need both freq-pooled time features (for the
+        cycle aggregator) AND the per-window CLS embedding (for the contrastive
+        head). Returns (frame_features [B, T_frames, D], cls [B, D],
+        optionally input_values [B*n_windows, time_steps, n_mels]).
+
+        For multi-window audio, we average CLS across windows.
+        """
+        B, T = audio.shape
+        n_windows = max(1, (T + self.window_samples - 1) // self.window_samples)
+        pad_to = n_windows * self.window_samples
+        if pad_to > T:
+            audio = F.pad(audio, (0, pad_to - T), value=0.0)
+
+        windows = audio.view(B, n_windows, self.window_samples).reshape(
+            B * n_windows, self.window_samples
+        )
+
+        # Replicate the inner _extract logic but also keep CLS token
+        audio_list = [w.detach().cpu().numpy().astype(np.float32) for w in windows]
+        inputs = self.feature_extractor(
+            audio_list, sampling_rate=self.NATIVE_SR, return_tensors='pt',
+        )
+        input_values = inputs['input_values'].to(windows.device)
+
+        if self.use_spec_augment and self.training:
+            from models.augmentations import apply_spec_augment
+            input_values = apply_spec_augment(input_values, training=True)
+
+        if self.is_frozen:
+            with torch.no_grad():
+                outputs = self.model(input_values=input_values)
+        else:
+            outputs = self.model(input_values=input_values)
+
+        cls = outputs.last_hidden_state[:, 0, :]                 # [B*n_windows, D]
+        feats = outputs.last_hidden_state[:, 2:, :]               # strip CLS+dist
+        feats = feats.view(-1, self.n_freq_patches, self.n_time_patches, self.d_model)
+        feats = feats.mean(dim=1)                                 # [B*n_windows, n_time, D]
+
+        # Average CLS across windows of the same sample
+        cls = cls.view(B, n_windows, self.d_model).mean(dim=1)    # [B, D]
+        feats = feats.view(B, n_windows, self.n_time_patches, self.d_model)
+        feats = feats.view(B, n_windows * self.n_time_patches, self.d_model)
+
+        if return_input_values:
+            # Reshape input_values back to [B, n_windows, time, mel]
+            input_values_b = input_values.view(B, n_windows, *input_values.shape[1:])
+            return feats, cls, input_values_b
+        return feats, cls
+
+    def encode_input_values(self, input_values: torch.Tensor):
+        """Run AST given pre-computed (possibly Patch-Mixed) input_values.
+
+        Args
+        ----
+        input_values : [B, n_windows, time_steps, n_mels]  or [B*n_windows, time_steps, n_mels]
+
+        Returns (frame_features [B, T_frames, D], cls [B, D]).
+        """
+        if input_values.dim() == 4:
+            B, n_windows, T_step, F_mel = input_values.shape
+            iv = input_values.reshape(B * n_windows, T_step, F_mel)
+        else:
+            B_n, T_step, F_mel = input_values.shape
+            n_windows = 1
+            B = B_n
+            iv = input_values
+
+        if self.is_frozen:
+            with torch.no_grad():
+                outputs = self.model(input_values=iv)
+        else:
+            outputs = self.model(input_values=iv)
+
+        cls = outputs.last_hidden_state[:, 0, :]
+        feats = outputs.last_hidden_state[:, 2:, :]
+        feats = feats.view(-1, self.n_freq_patches, self.n_time_patches, self.d_model)
+        feats = feats.mean(dim=1)
+
+        cls = cls.view(B, n_windows, self.d_model).mean(dim=1)
+        feats = feats.view(B, n_windows, self.n_time_patches, self.d_model)
+        feats = feats.view(B, n_windows * self.n_time_patches, self.d_model)
+        return feats, cls
+
 
 def pool_frames_to_cycles(
     frame_features: torch.Tensor,
