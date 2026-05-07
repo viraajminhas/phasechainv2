@@ -39,6 +39,7 @@ from models.encoder import ASTEncoder, pool_frames_to_cycles
 from models.cycle_aggregator import CycleAggregator
 from models.heads import PhaseVerifyHeads
 from models.supcon_loss import SupConLoss
+from models.patch_mix import PatchMixContrastiveHead, t_patch_mix, sample_mix_ratio
 from data.dataloaders import PhaseVerifyDataModule
 
 
@@ -104,6 +105,19 @@ class PhaseVerifyPipeline(L.LightningModule):
             )
         else:
             self.supcon = None
+
+        # Patch-Mix Contrastive (zero by default; enables Wave 3 when > 0)
+        self.patchmix_weight = float(getattr(cfg.training.loss_weights, 'patchmix', 0.0))
+        if self.patchmix_weight > 0.0:
+            self.patchmix_head = PatchMixContrastiveHead(
+                d_model=int(cfg.aggregator.d_model),
+                projection_dim=int(getattr(cfg.training, 'patchmix_proj_dim', 128)),
+                temperature=float(getattr(cfg.training, 'patchmix_temperature', 0.06)),
+            )
+            self.patchmix_alpha = float(getattr(cfg.training, 'patchmix_alpha', 0.5))
+        else:
+            self.patchmix_head = None
+            self.patchmix_alpha = 0.0
 
     # ---------------------------------------------------------------------
     # Forward
@@ -177,6 +191,43 @@ class PhaseVerifyPipeline(L.LightningModule):
         return diag_acc, finding_acc, quality_acc
 
     # ---------------------------------------------------------------------
+    # Patch-Mix Contrastive (Wave 3)
+    # ---------------------------------------------------------------------
+
+    def _patch_mix_contrastive(self, batch) -> torch.Tensor:
+        """Pair-up batch, T-Patch-Mix at AST input level, InfoNCE on CLS embeddings."""
+        audio = batch['audio']                                                    # [B, T_samp]
+        B = audio.shape[0]
+        if B < 2:
+            return audio.sum() * 0.0
+
+        # Get input_values + CLS for the original batch (a)
+        _, cls_a, input_values_a = self.encoder.forward_with_cls(audio, return_input_values=True)
+
+        # Permute to get partner batch (b)
+        perm = torch.randperm(B, device=audio.device)
+        audio_b = audio[perm]
+        _, cls_b, input_values_b = self.encoder.forward_with_cls(audio_b, return_input_values=True)
+
+        # Patch-Mix at the input level. input_values shape: [B, n_windows, T_step, n_mels]
+        # We mix the FIRST window only to keep things tractable; AST sees mostly the
+        # first window for short clips anyway.
+        iv_a_first = input_values_a[:, 0, :, :]                                  # [B, T_step, n_mels]
+        iv_b_first = input_values_b[:, 0, :, :]
+        mix_ratio = sample_mix_ratio(self.patchmix_alpha)
+        mixed_first, _, _, _ = t_patch_mix(iv_a_first, iv_b_first, 1.0 - mix_ratio)
+
+        # Replace first window of A's input_values with the mixed version
+        mixed_iv = input_values_a.clone()
+        mixed_iv[:, 0, :, :] = mixed_first
+
+        # Encode mixed
+        _, cls_mixed = self.encoder.encode_input_values(mixed_iv)
+
+        # Contrastive loss
+        return self.patchmix_head(cls_mixed, cls_a, cls_b)
+
+    # ---------------------------------------------------------------------
     # Training / validation steps
     # ---------------------------------------------------------------------
 
@@ -215,13 +266,21 @@ class PhaseVerifyPipeline(L.LightningModule):
             mask = (batch['cycle_mask'] & (batch['cycle_findings'] != IGNORE_INDEX)).reshape(B * N)
             loss_sc = self.supcon(feats, labels, mask)
 
+        # Patch-Mix Contrastive Learning auxiliary (Wave 3)
+        loss_pm = torch.zeros((), device=loss_f.device)
+        if self.patchmix_head is not None and self.training:
+            loss_pm = self._patch_mix_contrastive(batch)
+
         loss = (self.lw.quality   * loss_q
                 + self.lw.finding   * loss_f
                 + self.lw.diagnosis * loss_d
-                + self.supcon_weight * loss_sc)
+                + self.supcon_weight * loss_sc
+                + self.patchmix_weight * loss_pm)
 
         bsz = batch['audio'].shape[0]
         self.log('train/loss',   loss,   on_step=True, on_epoch=True, prog_bar=True, batch_size=bsz)
+        if self.patchmix_head is not None:
+            self.log('train/loss_pm', loss_pm, on_step=False, on_epoch=True, batch_size=bsz)
         self.log('train/loss_q', loss_q, on_step=False, on_epoch=True, batch_size=bsz)
         self.log('train/loss_f', loss_f, on_step=False, on_epoch=True, batch_size=bsz)
         self.log('train/loss_d', loss_d, on_step=False, on_epoch=True, batch_size=bsz)
@@ -327,9 +386,10 @@ def build_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     )
 
 
-def main(dataset: str, run_name_suffix: str = ''):
+def main(dataset: str, run_name_suffix: str = '', seed_override: int = None, run_name_override: str = None):
     cfg = build_cfg(dataset)
-    L.seed_everything(int(cfg.seed), workers=True)
+    seed = int(seed_override) if seed_override is not None else int(getattr(cfg.training, 'seed', cfg.seed))
+    L.seed_everything(seed, workers=True)
     # A100 / Ampere+ tensor-core acceleration; harmless on older GPUs
     torch.set_float32_matmul_precision('high')
 
@@ -339,14 +399,21 @@ def main(dataset: str, run_name_suffix: str = ''):
         num_workers=int(cfg.training.num_workers),
         max_cycles=int(cfg.cycle.max_cycles),
         n_phase_bins=int(cfg.cycle.n_phase_bins),
+        use_val_split=bool(getattr(cfg.training, 'use_val_split', False)),
+        val_frac=float(getattr(cfg.training, 'val_frac', 0.20)),
+        val_seed=int(getattr(cfg.training, 'val_seed', 42)),
     )
     pipeline = PhaseVerifyPipeline(cfg)
 
     trainable_params = sum(p.numel() for p in pipeline.parameters() if p.requires_grad)
     total_params = sum(p.numel() for p in pipeline.parameters())
     print(f'Trainable / total params: {trainable_params/1e6:.2f}M / {total_params/1e6:.2f}M')
+    print(f'Seed: {seed}, use_val_split: {bool(getattr(cfg.training, "use_val_split", False))}')
 
-    run_name = f'{cfg.dataset.name}_baseline{run_name_suffix}'
+    if run_name_override is not None:
+        run_name = run_name_override
+    else:
+        run_name = f'{cfg.dataset.name}_baseline{run_name_suffix}'
     trainer = build_trainer(cfg, run_name)
 
     trainer.fit(pipeline, datamodule=dm)
@@ -358,7 +425,10 @@ def main(dataset: str, run_name_suffix: str = ''):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2 or sys.argv[1] not in ('lung', 'heart'):
-        print('Usage: python -m training.train_classifier {lung|heart}')
-        sys.exit(1)
-    main(sys.argv[1])
+    import argparse
+    p = argparse.ArgumentParser()
+    p.add_argument('dataset', choices=['lung', 'heart'])
+    p.add_argument('--seed', type=int, default=None, help='Override training.seed (for multi-seed runs)')
+    p.add_argument('--run-name', default=None, help='Override default run_name')
+    args = p.parse_args()
+    main(args.dataset, seed_override=args.seed, run_name_override=args.run_name)
