@@ -85,13 +85,14 @@ aggregator:
   dropout: 0.15
 
 encoder:
-  # v6: LungAdapter (Xiao 2024) ON; LoRA OFF. LungAdapter takes precedence
-  # in encoder.py when use_lung_adapter=true.
-  lora_r: 0
+  # v6.1: LoRA (works) + Patch-Mix CL + SpecAugment.
+  # LungAdapter shelved -- transformers 5.x ASTLayer internals broke our
+  # monkey-patching; will revisit if Patch-Mix CL doesn't close the gap.
+  lora_r: 8
   lora_alpha: 16
   lora_dropout: 0.05
   use_spec_augment: true
-  use_lung_adapter: true              # Wave 2 ON
+  use_lung_adapter: false
   lung_adapter_dim: 16
   lung_res_ratio: 0.15
 
