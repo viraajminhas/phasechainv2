@@ -173,17 +173,26 @@ def fig_attribution(prm_cal: Dict, run_eval: Dict, out_dir: Path):
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3.4))
 
-    # Panel A: stacked correct vs wrong, with chance reference line
-    ax1.bar(['PRM attribution\n(failed chains)'], [n_correct],
+    # Panel A: stacked correct vs wrong, with chance reference line.
+    # Values are annotated inside each segment so the legend can stay
+    # minimal and not overlap the bar.
+    bar_x = ['PRM attribution\n(failed chains)']
+    ax1.bar(bar_x, [n_correct],
             color='#3a6ea5', edgecolor='black', linewidth=0.6,
-            label=f'Correct ({n_correct})')
-    ax1.bar(['PRM attribution\n(failed chains)'], [n_wrong], bottom=[n_correct],
+            label='Correct attribution')
+    ax1.bar(bar_x, [n_wrong], bottom=[n_correct],
             color='#e0e0e0', edgecolor='black', linewidth=0.6,
-            label=f'Wrong ({n_wrong})')
+            label='Wrong attribution')
     ax1.axhline(n_failed * chance, color='red', linestyle='--', linewidth=1.0,
-                label=f'Chance = {int(round(chance*n_failed))} ({int(round(chance*100))}%)')
+                label=f'Chance level (25%, n={int(round(chance*n_failed))})')
+    # Value labels inside each segment, centered
+    ax1.text(0, n_correct / 2, f'{n_correct}\n({n_correct/n_failed:.1%})',
+             ha='center', va='center', color='white', fontweight='bold')
+    ax1.text(0, n_correct + n_wrong / 2, f'{n_wrong}\n({n_wrong/n_failed:.1%})',
+             ha='center', va='center', color='black')
     ax1.set_ylabel('Failed chains')
-    ax1.set_ylim(0, n_failed * 1.18)        # room above the stack for the title
+    # Extra headroom so the legend doesn't overlap the top of the bar
+    ax1.set_ylim(0, n_failed * 1.40)
     ax1.set_title(f'Attribution accuracy = {attr["attribution_accuracy"]:.1%}\n'
                   f'(p < 10⁻⁵ vs chance, n={n_failed})')
     ax1.legend(loc='upper right', framealpha=0.95)
