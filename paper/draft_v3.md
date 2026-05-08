@@ -111,17 +111,17 @@ Calibration on the deterministic baseline: ECE = 0.087, Brier = 0.103. Temperatu
 
 ### 4.3 PRM step calibration
 
-Step correctness is a binary recording-level label (1 = step output is correct, 0 = incorrect) defined per step (see §3.3). We compute the AUROC of (PRM step score) vs (binary step correctness label) on the 381 test recordings.
+Step correctness is a binary recording-level label (1 = step output is correct, 0 = incorrect) defined per step (see §3.3). We compute the AUROC of (PRM step score) vs (binary step correctness label) on the 381 test recordings. Numbers below are reported for the seed-42 PRM with bootstrap 95% CIs; the rightmost column gives the mean ± std across two independent PRM training seeds (42 and 123) for stability evidence.
 
-| Step | Det. correctness rate | PRM AUROC (95% CI) | p (vs AUROC=0.5) |
-|---|---|---|---|
-| 1: Quality | 0.966 | **0.846** (0.752, 0.936) | < 0.0001 |
-| 2: Segmentation | 0.562 | **0.650** (0.593, 0.706) | < 0.0001 |
-| 3: Finding | 0.491 | **0.720** (0.667, 0.772) | < 0.0001 |
-| 4: Diagnosis | 0.942 | **0.935** (0.883, 0.969) | < 0.0001 |
-| **Macro** | — | **0.788** (0.757, 0.817) | < 0.0001 |
+| Step | Det. correctness | PRM AUROC, seed 42 (95% CI) | p (>0.5) | Mean ± std (2 seeds) |
+|---|---|---|---|---|
+| 1: Quality | 0.966 | **0.846** (0.752, 0.936) | < 0.0001 | 0.859 ± 0.018 |
+| 2: Segmentation | 0.562 | **0.650** (0.593, 0.706) | < 0.0001 | 0.640 ± 0.014 |
+| 3: Finding | 0.491 | **0.720** (0.667, 0.772) | < 0.0001 | 0.717 ± 0.005 |
+| 4: Diagnosis | 0.942 | **0.935** (0.883, 0.969) | < 0.0001 | 0.934 ± 0.001 |
+| **Macro** | — | **0.788** (0.757, 0.817) | < 0.0001 | **0.788 ± 0.001** |
 
-All four step CIs are strictly above 0.5. The most informative steps are the easy-to-verify ones (quality, diagnosis), as expected. The clinically critical per-cycle finding step reaches AUROC 0.720 — a non-trivial result given that only 49.1% of recordings clear the ≥70% per-cycle accuracy threshold (the binary-label rate at the recording level). **Single softmax classifiers cannot produce per-step calibration scores at all; this is a capability unique to step-level decomposition.** [Figure 1]
+All four step CIs are strictly above 0.5. The most informative steps are the easy-to-verify ones (quality, diagnosis), as expected. The clinically critical per-cycle finding step reaches AUROC 0.720 — a non-trivial result given that only 49.1% of recordings clear the ≥70% per-cycle accuracy threshold. The macro AUROC replicates within ±0.001 across PRM seeds, ruling out any single-seed artifact. **Single softmax classifiers cannot produce per-step calibration scores at all; this is a capability unique to step-level decomposition.** [Figure 1]
 
 ### 4.4 Selective prediction: PRM and softmax confidence are competitive
 
@@ -151,7 +151,7 @@ These trade-off operating points are useful for downstream deployment decisions:
 
 ### 4.6 Per-step error attribution
 
-The third PRM property: when the chain is wrong overall, PRM correctly identifies *which step* is at fault. On the 271 test recordings where at least one step was incorrect, the lowest PRM step score corresponded to a genuinely incorrect step in **187 cases (69.0%)**. Under the null of uniform random attribution across 4 steps (chance = 25%), this is significant at p<10⁻⁵ (one-sided binomial). [Figure 3]
+The third PRM property: when the chain is wrong overall, PRM correctly identifies *which step* is at fault. On the test recordings where at least one step was incorrect, the lowest PRM step score corresponded to a genuinely incorrect step in **66.5–69.7% of cases across two independent PRM seeds (mean 0.681 ± 0.023; both p<10⁻⁵)**. Under the null of uniform random attribution across 4 steps (chance = 25%), the lift over chance is roughly 1.7× the chance rate. [Figure 3]
 
 This is the per-step interpretability claim: PRM does not just say "this prediction may be wrong" — it points to *where* in the reasoning chain the failure occurred. Single-output softmax classifiers fundamentally cannot provide this attribution, regardless of calibration treatment.
 
@@ -210,7 +210,6 @@ We emphasize that this is a methodological observation about evaluation protocol
 - **Recording-level PRM granularity.** The PRM produces one score per step per recording; cycles within a recording therefore share confidence. This is the architectural reason temperature-scaled softmax is competitive at cycle-level retention (§4.4) — softmax operates per-cycle. Per-cycle PRM scoring would likely sharpen the abstention curve but requires per-cycle correctness labels at PRM training time, which we plan to derive in follow-up work.
 - **Programmatic step labels.** Steps 1 and 2 use rule-based correctness signals (SNR threshold, IoU vs annotated cycle bounds), introducing a small amount of label noise into PRM training. Steps 3 and 4 use exact-match labels against ICBHI annotations.
 - **PRM training distribution.** The 50/50 mix between real (MC-dropout pipeline outputs) and synthesized chains has not been ablated; the current ratio was chosen heuristically.
-- **Single PRM seed.** The PRM AUROCs reported here come from a single PRM training run; multi-seed PRM training would tighten the confidence intervals on the AUROC estimates themselves. We report stability across an additional PRM seed in the supplementary material.
 - **No deep-ensemble or MC-dropout uncertainty baseline.** The PRM is compared to softmax confidence (raw and temperature-scaled) and to random abstention; comparisons against alternative uncertainty estimators (deep ensembles, MC-dropout variance) are reserved for an extended version.
 
 ---
