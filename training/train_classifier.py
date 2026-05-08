@@ -367,15 +367,21 @@ def build_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     from lightning.pytorch.loggers import CSVLogger
 
     monitor = str(getattr(cfg.training, 'monitor_metric', 'val/diag_acc'))
-    metric_short = monitor.replace('val/', '')
+    # Slash-free filename + explicit val-driven checkpointing -- the same fix
+    # we applied to train_per_cycle. Some Lightning versions silently skip
+    # top-k saves when the filename placeholder contains a slash AND val is
+    # driven from a non-trivial loop, leaving only last.ckpt. Avoid this by
+    # not embedding the metric value in the filename.
     ckpt_cb = ModelCheckpoint(
         dirpath=os.path.join(cfg.paths.checkpoints, run_name),
-        filename=f'epoch={{epoch:02d}}-{metric_short}={{{monitor}:.3f}}',
+        filename='best-epoch{epoch:02d}',
         monitor=monitor,
         mode='max',
         save_top_k=2,
         save_last=True,
         auto_insert_metric_name=False,
+        every_n_epochs=1,
+        save_on_train_epoch_end=False,
     )
     lr_cb = LearningRateMonitor(logging_interval='step')
     logger = CSVLogger(save_dir=cfg.paths.logs, name=run_name)
