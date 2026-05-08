@@ -105,56 +105,65 @@ def fig_per_step_auroc(prm_cal: Dict, out_dir: Path):
 # ---------------------------------------------------------------------------
 
 def fig_coverage_icbhi(rec_abst: Dict, out_dir: Path):
-    """Recording-level retention: PRM step3 vs Softmax-TS-mean vs random.
+    """Recording-level retention: grouped bar chart per coverage.
 
-    Shows the calibration-parity result honestly: both PRM and softmax-TS
-    produce significant lifts above random, and they overlap each other.
-    Source: results/icbhi_recording_abstention.json"""
+    Each coverage group has three bars (Random, PRM-step3, Softmax-TS-mean).
+    The bar-chart layout makes the parity-above-random story immediately
+    legible -- visually, you can compare bar heights without untangling
+    overlapping lines. Source: results/icbhi_recording_abstention.json"""
     plt = _setup_mpl()
     covs_keys = sorted(rec_abst['coverages'].keys(),
-                       key=lambda k: rec_abst['coverages'][k]['coverage'])
+                       key=lambda k: rec_abst['coverages'][k]['coverage'],
+                       reverse=True)   # 0.9 first, then 0.7, then 0.5
     covs = [rec_abst['coverages'][k]['coverage'] for k in covs_keys]
     prm = [rec_abst['coverages'][k]['sources']['PRM_step3']['icbhi'] for k in covs_keys]
     sm  = [rec_abst['coverages'][k]['sources']['SoftmaxTS_mean']['icbhi'] for k in covs_keys]
-    p_prm = [rec_abst['coverages'][k]['sources']['PRM_step3']['p_value'] for k in covs_keys]
-    p_sm  = [rec_abst['coverages'][k]['sources']['SoftmaxTS_mean']['p_value'] for k in covs_keys]
     rmean = [rec_abst['coverages'][k]['random_mean'] for k in covs_keys]
     rstd  = [rec_abst['coverages'][k]['random_std']  for k in covs_keys]
     baseline = rec_abst['baseline_icbhi']['icbhi_score']
 
-    fig, ax = plt.subplots(figsize=(5.8, 3.8))
-    rmean_arr = np.array(rmean)
-    rstd_arr  = np.array(rstd)
-    band_lo = rmean_arr - 1.96 * rstd_arr
-    band_hi = rmean_arr + 1.96 * rstd_arr
+    n_groups = len(covs)
+    x = np.arange(n_groups)
+    width = 0.27
 
-    ax.fill_between(covs, band_lo, band_hi, color='gray', alpha=0.22,
-                    label='Random retention (95% interval)')
-    ax.plot(covs, rmean, color='gray', linewidth=1.3, linestyle='--',
-            label=f'Random retention mean ≈ baseline ({baseline:.3f})')
-    # Small x-jitter so the two-line markers never sit directly on top of each other
-    jit = 0.012
-    covs_prm = [c + jit for c in covs]
-    covs_sm = [c - jit for c in covs]
-    ax.plot(covs_prm, prm, 'o-', color='#3a6ea5', linewidth=2, markersize=7,
-            label='PRM-step3 retention')
-    ax.plot(covs_sm, sm, 's--', color='#c97e3a', linewidth=2, markersize=7,
-            label='Softmax-TS-mean retention')
+    fig, ax = plt.subplots(figsize=(6.2, 3.6))
 
-    # No per-point p-value annotations -- the §4.4 table reports them exactly.
-    # The figure's job is to show the curves overlap above random, which is the
-    # calibration-parity story. Less is more.
+    # Random retention with error bar showing 95% interval (1.96 sigma)
+    rand_err = [1.96 * s for s in rstd]
+    ax.bar(x - width, rmean, width,
+           yerr=rand_err, capsize=4,
+           color='#cccccc', edgecolor='black', linewidth=0.6,
+           label='Random retention (mean, 95% interval)')
+    ax.bar(x,         prm, width,
+           color='#3a6ea5', edgecolor='black', linewidth=0.6,
+           label='PRM-step3 retention')
+    ax.bar(x + width, sm,  width,
+           color='#c97e3a', edgecolor='black', linewidth=0.6,
+           label='Softmax-TS-mean retention')
 
-    ax.set_xlabel('Coverage (fraction of recordings retained)')
+    # Bar-top value labels
+    for xi, v in zip(x - width, rmean):
+        ax.text(xi, v + 0.002, f'{v:.3f}', ha='center', va='bottom', fontsize=FONT_SIZE - 1)
+    for xi, v in zip(x, prm):
+        ax.text(xi, v + 0.002, f'{v:.3f}', ha='center', va='bottom', fontsize=FONT_SIZE - 1)
+    for xi, v in zip(x + width, sm):
+        ax.text(xi, v + 0.002, f'{v:.3f}', ha='center', va='bottom', fontsize=FONT_SIZE - 1)
+
+    # Reference baseline line at no-abstention ICBHI score (= random mean)
+    ax.axhline(baseline, color='black', linestyle=':', linewidth=0.8,
+               label=f'No-abstention baseline ({baseline:.3f})')
+
+    ax.set_xticks(x)
+    ax.set_xticklabels([f'coverage = {c:.2f}\n({int(round(c * rec_abst["n_recordings"]))} of '
+                        f'{rec_abst["n_recordings"]} recordings retained)'
+                        for c in covs])
     ax.set_ylabel('ICBHI score on retained cycles')
-    ax.set_xlim(0.4, 1.0)
-    ax.invert_xaxis()
-    y_lo = min(min(band_lo), baseline) - 0.008
-    y_hi = max(max(prm), max(sm), max(band_hi)) + 0.012
+    y_lo = min(min(rmean) - 0.04, baseline - 0.03)
+    y_hi = max(max(prm), max(sm)) + 0.025
     ax.set_ylim(y_lo, y_hi)
     ax.set_title('Recording-level selective prediction: PRM and softmax confidence are competitive',
-                 pad=12)
-    ax.legend(loc='lower left', framealpha=0.95)
+                 pad=10)
+    ax.legend(loc='upper left', framealpha=0.95, fontsize=FONT_SIZE - 1)
     fig.tight_layout()
     _save(fig, out_dir / 'fig2_coverage_icbhi')
     plt.close(fig)
