@@ -178,7 +178,7 @@ All four step CIs are strictly above 0.5 ($p < 0.0001$). The macro AUROC replica
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\columnwidth]{../figures/fig1_per_step_auroc.pdf}
+\includegraphics[width=\columnwidth]{figures/fig1_per_step_auroc.pdf}
 \caption{Per-step AUROC of PRM scores vs binary step correctness, for ICBHI 2017 and PhysioNet 2022 CirCor. All bars exceed the chance line (AUROC $=0.5$) with $p<0.001$. Macro AUROC 0.788 (ICBHI) and 0.822 (CirCor) demonstrate cross-domain replication.}
 \label{fig:per_step}
 \end{figure}
@@ -207,7 +207,7 @@ Both methods produce significant lifts above random at all coverage levels. \tex
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\columnwidth]{../figures/fig2_coverage_icbhi.pdf}
+\includegraphics[width=\columnwidth]{figures/fig2_coverage_icbhi.pdf}
 \caption{Recording-level selective prediction on ICBHI 2017: PRM (step-3 score) and Softmax-TS-mean both produce significant ICBHI-score lifts above random retention; the two methods are statistically tied at higher coverage. The PRM's distinguishing value lies in step-level decomposition rather than retention performance.}
 \label{fig:coverage}
 \end{figure}
@@ -238,7 +238,7 @@ The third PRM property: when the chain is wrong overall, PRM correctly identifie
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\columnwidth]{../figures/fig3_attribution.pdf}
+\includegraphics[width=\columnwidth]{figures/fig3_attribution.pdf}
 \caption{Per-step error attribution on ICBHI 2017. Left: of the 272 chains where at least one step was incorrect, the PRM's lowest step score corresponded to a genuinely incorrect step in 181 cases (66.5\%; $p<10^{-5}$ vs.\ chance = 25\%). Right: distribution of which step the PRM abstains on at $\tau=0.6$. Step 2 (segmentation) dominates the failure mode, consistent with its 0.562 baseline correctness rate.}
 \label{fig:attribution}
 \end{figure}
@@ -313,7 +313,7 @@ When a pipeline is initialized from a publicly available checkpoint pretrained o
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\columnwidth]{../figures/fig4_contamination.pdf}
+\includegraphics[width=\columnwidth]{figures/fig4_contamination.pdf}
 \caption{Backbone-pretraining contamination: val/test ICBHI score gap by architecture. Both v7 and v10 use the same ICBHI-pretrained AST-SAM backbone. v10 (full fine-tune) shows a 0.295 gap; v7 (frozen encoder + aggregator) limits it to 0.133.}
 \label{fig:contamination}
 \end{figure}
