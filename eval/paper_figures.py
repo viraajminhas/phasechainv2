@@ -90,21 +90,21 @@ def fig_per_step_auroc(prm_cal: Dict, prm_cal_circor: Dict, out_dir: Path):
     fig, ax = plt.subplots(figsize=(7.0, 3.4))
     x = np.arange(len(steps))
     width = 0.36
-    ax.bar(x - width/2, means_l, width, yerr=[los_l, his_l], capsize=3,
+    ax.bar(x - width/2, means_l, width,
            color='#3a6ea5', edgecolor='black', linewidth=0.5,
            label='ICBHI 2017 (respiratory)')
-    ax.bar(x + width/2, means_h, width, yerr=[los_h, his_h], capsize=3,
+    ax.bar(x + width/2, means_h, width,
            color='#c94a4a', edgecolor='black', linewidth=0.5,
            label='PhysioNet 2022 CirCor (cardiac)')
     ax.axhline(0.5, color='gray', linestyle='--', linewidth=0.8,
                label='Chance (AUROC = 0.5)')
 
-    # Value labels above each bar's error bar tip
-    for xi, m, hi in zip(x - width/2, means_l, his_l):
-        ax.text(xi, m + hi + 0.018, f'{m:.2f}', ha='center', va='bottom',
+    # Value labels just above each bar (no error bars to clear)
+    for xi, m in zip(x - width/2, means_l):
+        ax.text(xi, m + 0.012, f'{m:.2f}', ha='center', va='bottom',
                 fontsize=FONT_SIZE - 1, color='#2a4a6a')
-    for xi, m, hi in zip(x + width/2, means_h, his_h):
-        ax.text(xi, m + hi + 0.018, f'{m:.2f}', ha='center', va='bottom',
+    for xi, m in zip(x + width/2, means_h):
+        ax.text(xi, m + 0.012, f'{m:.2f}', ha='center', va='bottom',
                 fontsize=FONT_SIZE - 1, color='#8a2a2a')
 
     ax.set_xticks(x)
