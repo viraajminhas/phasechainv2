@@ -104,54 +104,63 @@ def fig_per_step_auroc(prm_cal: Dict, out_dir: Path):
 # Fig 2: Coverage-ICBHI curve (PRM vs random)
 # ---------------------------------------------------------------------------
 
-def fig_coverage_icbhi(abst: Dict, out_dir: Path):
-    plt = _setup_mpl()
-    covs_keys = sorted(abst['coverages'].keys(),
-                       key=lambda k: abst['coverages'][k]['coverage'])
-    covs = [abst['coverages'][k]['coverage'] for k in covs_keys]
-    prm = [abst['coverages'][k]['prm_icbhi'] for k in covs_keys]
-    rmean = [abst['coverages'][k]['random_icbhi_mean'] for k in covs_keys]
-    rstd = [abst['coverages'][k]['random_icbhi_std'] for k in covs_keys]
-    pvals = [abst['coverages'][k]['p_value'] for k in covs_keys]
-    baseline = abst['baseline_icbhi']['icbhi_score']
+def fig_coverage_icbhi(rec_abst: Dict, out_dir: Path):
+    """Recording-level retention: PRM step3 vs Softmax-TS-mean vs random.
 
-    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    Shows the calibration-parity result honestly: both PRM and softmax-TS
+    produce significant lifts above random, and they overlap each other.
+    Source: results/icbhi_recording_abstention.json"""
+    plt = _setup_mpl()
+    covs_keys = sorted(rec_abst['coverages'].keys(),
+                       key=lambda k: rec_abst['coverages'][k]['coverage'])
+    covs = [rec_abst['coverages'][k]['coverage'] for k in covs_keys]
+    prm = [rec_abst['coverages'][k]['sources']['PRM_step3']['icbhi'] for k in covs_keys]
+    sm  = [rec_abst['coverages'][k]['sources']['SoftmaxTS_mean']['icbhi'] for k in covs_keys]
+    p_prm = [rec_abst['coverages'][k]['sources']['PRM_step3']['p_value'] for k in covs_keys]
+    p_sm  = [rec_abst['coverages'][k]['sources']['SoftmaxTS_mean']['p_value'] for k in covs_keys]
+    rmean = [rec_abst['coverages'][k]['random_mean'] for k in covs_keys]
+    rstd  = [rec_abst['coverages'][k]['random_std']  for k in covs_keys]
+    baseline = rec_abst['baseline_icbhi']['icbhi_score']
+
+    fig, ax = plt.subplots(figsize=(5.8, 3.8))
     rmean_arr = np.array(rmean)
-    rstd_arr = np.array(rstd)
+    rstd_arr  = np.array(rstd)
     band_lo = rmean_arr - 1.96 * rstd_arr
     band_hi = rmean_arr + 1.96 * rstd_arr
 
-    # Random retention mean is, by construction, ~equal to the no-abstention
-    # baseline (random sampling preserves class proportions in expectation).
-    # We render only ONE reference line so they don't overlap as ghost lines.
     ax.fill_between(covs, band_lo, band_hi, color='gray', alpha=0.22,
                     label='Random retention (95% interval)')
-    ax.plot(covs, rmean, color='gray', linewidth=1.4, linestyle='--',
+    ax.plot(covs, rmean, color='gray', linewidth=1.3, linestyle='--',
             label=f'Random retention mean ≈ baseline ({baseline:.3f})')
-    ax.plot(covs, prm, 'o-', color='#3a6ea5', linewidth=2, markersize=6,
-            label='PRM-guided retention')
+    ax.plot(covs, prm, 'o-', color='#3a6ea5', linewidth=2, markersize=7,
+            label='PRM-step3 retention')
+    ax.plot(covs, sm, 's--', color='#c97e3a', linewidth=2, markersize=7,
+            label='Softmax-TS-mean retention')
 
-    # Place p-value annotations ABOVE each PRM point, with consistent
-    # `p<0.001` formatting (p=0.000 was misleading).
     def _fmt_p(p):
         if p < 0.001:
-            return 'p<0.001'
-        return f'p={p:.3f}'
-    for c, prm_val, p_p in zip(covs, prm, pvals):
-        sig = '***' if p_p < 0.001 else ('**' if p_p < 0.01 else ('*' if p_p < 0.05 else 'n.s.'))
-        ax.annotate(f'{_fmt_p(p_p)}\n{sig}',
+            return '<0.001'
+        return f'{p:.3f}'
+    # Annotate ABOVE PRM points; below Softmax points (so they don't collide).
+    for c, prm_val, p_p in zip(covs, prm, p_prm):
+        ax.annotate(f'p={_fmt_p(p_p)}',
                     xy=(c, prm_val), xytext=(0, 8),
-                    textcoords='offset points', ha='center', va='bottom')
+                    textcoords='offset points', ha='center', va='bottom',
+                    color='#3a6ea5')
+    for c, sm_val, p_p in zip(covs, sm, p_sm):
+        ax.annotate(f'p={_fmt_p(p_p)}',
+                    xy=(c, sm_val), xytext=(0, -10),
+                    textcoords='offset points', ha='center', va='top',
+                    color='#c97e3a')
 
-    ax.set_xlabel('Coverage (fraction of cycles retained)')
-    ax.set_ylabel('ICBHI score')
+    ax.set_xlabel('Coverage (fraction of recordings retained)')
+    ax.set_ylabel('ICBHI score on retained cycles')
     ax.set_xlim(0.4, 1.0)
     ax.invert_xaxis()
-    # Pad y for label headroom above PRM points + title.
-    y_lo = min(min(band_lo), baseline) - 0.005
-    y_hi = max(max(prm), max(band_hi)) + 0.020
+    y_lo = min(min(band_lo), baseline) - 0.008
+    y_hi = max(max(prm), max(sm), max(band_hi)) + 0.022
     ax.set_ylim(y_lo, y_hi)
-    ax.set_title('Cycle-level abstention: PRM-guided vs random retention',
+    ax.set_title('Recording-level selective prediction: PRM and softmax confidence are competitive',
                  pad=12)
     ax.legend(loc='lower left', framealpha=0.95)
     fig.tight_layout()
@@ -275,7 +284,8 @@ def fig_contamination(out_dir: Path,
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--prm-cal', default='results/icbhi_prm_calibration.json')
-    p.add_argument('--abstention', default='results/icbhi_cycle_abstention.json')
+    p.add_argument('--rec-abstention', default='results/icbhi_recording_abstention.json',
+                   help='Recording-level abstention -- the honest source for fig 2')
     p.add_argument('--run-eval', default='results/icbhi_eval.json')
     p.add_argument('--out', default='figures')
     args = p.parse_args()
@@ -286,16 +296,16 @@ def main():
     print('Loading JSONs...')
     with open(args.prm_cal) as f:
         prm_cal = json.load(f)
-    with open(args.abstention) as f:
-        abst = json.load(f)
+    with open(args.rec_abstention) as f:
+        rec_abst = json.load(f)
     with open(args.run_eval) as f:
         run_eval = json.load(f)
 
     print('\nFigure 1: per-step AUROC')
     fig_per_step_auroc(prm_cal, out_dir)
 
-    print('\nFigure 2: coverage-ICBHI curve')
-    fig_coverage_icbhi(abst, out_dir)
+    print('\nFigure 2: recording-level retention (PRM vs softmax-TS, calibration parity)')
+    fig_coverage_icbhi(rec_abst, out_dir)
 
     print('\nFigure 3: attribution')
     fig_attribution(prm_cal, run_eval, out_dir)
