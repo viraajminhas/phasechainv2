@@ -132,33 +132,25 @@ def fig_coverage_icbhi(rec_abst: Dict, out_dir: Path):
                     label='Random retention (95% interval)')
     ax.plot(covs, rmean, color='gray', linewidth=1.3, linestyle='--',
             label=f'Random retention mean ≈ baseline ({baseline:.3f})')
-    ax.plot(covs, prm, 'o-', color='#3a6ea5', linewidth=2, markersize=7,
+    # Small x-jitter so the two-line markers never sit directly on top of each other
+    jit = 0.012
+    covs_prm = [c + jit for c in covs]
+    covs_sm = [c - jit for c in covs]
+    ax.plot(covs_prm, prm, 'o-', color='#3a6ea5', linewidth=2, markersize=7,
             label='PRM-step3 retention')
-    ax.plot(covs, sm, 's--', color='#c97e3a', linewidth=2, markersize=7,
+    ax.plot(covs_sm, sm, 's--', color='#c97e3a', linewidth=2, markersize=7,
             label='Softmax-TS-mean retention')
 
-    def _fmt_p(p):
-        if p < 0.001:
-            return '<0.001'
-        return f'{p:.3f}'
-    # Annotate ABOVE PRM points; below Softmax points (so they don't collide).
-    for c, prm_val, p_p in zip(covs, prm, p_prm):
-        ax.annotate(f'p={_fmt_p(p_p)}',
-                    xy=(c, prm_val), xytext=(0, 8),
-                    textcoords='offset points', ha='center', va='bottom',
-                    color='#3a6ea5')
-    for c, sm_val, p_p in zip(covs, sm, p_sm):
-        ax.annotate(f'p={_fmt_p(p_p)}',
-                    xy=(c, sm_val), xytext=(0, -10),
-                    textcoords='offset points', ha='center', va='top',
-                    color='#c97e3a')
+    # No per-point p-value annotations -- the §4.4 table reports them exactly.
+    # The figure's job is to show the curves overlap above random, which is the
+    # calibration-parity story. Less is more.
 
     ax.set_xlabel('Coverage (fraction of recordings retained)')
     ax.set_ylabel('ICBHI score on retained cycles')
     ax.set_xlim(0.4, 1.0)
     ax.invert_xaxis()
     y_lo = min(min(band_lo), baseline) - 0.008
-    y_hi = max(max(prm), max(sm), max(band_hi)) + 0.022
+    y_hi = max(max(prm), max(sm), max(band_hi)) + 0.012
     ax.set_ylim(y_lo, y_hi)
     ax.set_title('Recording-level selective prediction: PRM and softmax confidence are competitive',
                  pad=12)
