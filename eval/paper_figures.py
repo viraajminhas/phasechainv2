@@ -69,32 +69,51 @@ def _save(fig, path: Path):
 # Fig 1: Per-step PRM AUROC
 # ---------------------------------------------------------------------------
 
-def fig_per_step_auroc(prm_cal: Dict, out_dir: Path):
+def fig_per_step_auroc(prm_cal: Dict, prm_cal_circor: Dict, out_dir: Path):
+    """Side-by-side per-step AUROC for ICBHI (lung) and CirCor (heart).
+    The cross-domain story made visual: both datasets, same 4 step + macro
+    AUROCs, with 95% bootstrap CIs as error bars."""
     plt = _setup_mpl()
-    ci = prm_cal['per_step_auroc_ci']
-    steps = ['step1_quality', 'step2_segmentation', 'step3_finding', 'step4_diagnosis']
-    labels = ['Step 1\nQuality', 'Step 2\nSegmentation', 'Step 3\nFinding', 'Step 4\nDiagnosis']
-    means = [ci[s]['mean'] for s in steps]
-    los   = [ci[s]['mean'] - ci[s]['lo'] for s in steps]
-    his   = [ci[s]['hi'] - ci[s]['mean'] for s in steps]
+    ci_lung   = prm_cal['per_step_auroc_ci']
+    ci_heart  = prm_cal_circor['per_step_auroc_ci']
+    steps = ['step1_quality', 'step2_segmentation', 'step3_finding', 'step4_diagnosis', 'macro']
+    labels = ['Step 1\nQuality', 'Step 2\nSegmen-\ntation', 'Step 3\nFinding',
+              'Step 4\nDiagnosis', 'Macro']
 
-    fig, ax = plt.subplots(figsize=(5.2, 3.4))
+    means_l = [ci_lung[s]['mean'] for s in steps]
+    los_l   = [ci_lung[s]['mean'] - ci_lung[s]['lo'] for s in steps]
+    his_l   = [ci_lung[s]['hi'] - ci_lung[s]['mean'] for s in steps]
+    means_h = [ci_heart[s]['mean'] for s in steps]
+    los_h   = [ci_heart[s]['mean'] - ci_heart[s]['lo'] for s in steps]
+    his_h   = [ci_heart[s]['hi'] - ci_heart[s]['mean'] for s in steps]
+
+    fig, ax = plt.subplots(figsize=(7.0, 3.4))
     x = np.arange(len(steps))
-    ax.bar(x, means, yerr=[los, his], capsize=4,
-           color='#3a6ea5', edgecolor='black', linewidth=0.6)
+    width = 0.36
+    ax.bar(x - width/2, means_l, width, yerr=[los_l, his_l], capsize=3,
+           color='#3a6ea5', edgecolor='black', linewidth=0.5,
+           label='ICBHI 2017 (respiratory)')
+    ax.bar(x + width/2, means_h, width, yerr=[los_h, his_h], capsize=3,
+           color='#c94a4a', edgecolor='black', linewidth=0.5,
+           label='PhysioNet 2022 CirCor (cardiac)')
     ax.axhline(0.5, color='gray', linestyle='--', linewidth=0.8,
                label='Chance (AUROC = 0.5)')
+
+    # Value labels above each bar's error bar tip
+    for xi, m, hi in zip(x - width/2, means_l, his_l):
+        ax.text(xi, m + hi + 0.018, f'{m:.2f}', ha='center', va='bottom',
+                fontsize=FONT_SIZE - 1, color='#2a4a6a')
+    for xi, m, hi in zip(x + width/2, means_h, his_h):
+        ax.text(xi, m + hi + 0.018, f'{m:.2f}', ha='center', va='bottom',
+                fontsize=FONT_SIZE - 1, color='#8a2a2a')
+
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
     ax.set_ylabel('AUROC (PRM score vs step correctness)')
-    # Top of bars + upper error bar peaks at ~0.97; leave room for value labels
-    ax.set_ylim(0.4, 1.10)
-    ax.set_title(f'PRM step-score calibration  '
-                 f'(macro AUROC = {ci["macro"]["mean"]:.3f}, all p < 0.001)')
-    # Value labels above the upper error bar
-    for i, (m, hi) in enumerate(zip(means, his)):
-        ax.text(i, m + hi + 0.025, f'{m:.2f}', ha='center', va='bottom')
-    ax.legend(loc='lower right', framealpha=0.95)
+    ax.set_ylim(0.4, 1.12)
+    ax.set_title('PRM step-score calibration across two clinical-audio domains '
+                 f'(p<0.001 for all bars)')
+    ax.legend(loc='lower right', framealpha=0.95, fontsize=FONT_SIZE - 1)
     fig.tight_layout()
     _save(fig, out_dir / 'fig1_per_step_auroc')
     plt.close(fig)
@@ -285,6 +304,8 @@ def fig_contamination(out_dir: Path,
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--prm-cal', default='results/icbhi_prm_calibration.json')
+    p.add_argument('--prm-cal-circor', default='results/circor_prm_calibration.json',
+                   help='CirCor PRM calibration -- enables cross-domain fig 1')
     p.add_argument('--rec-abstention', default='results/icbhi_recording_abstention.json',
                    help='Recording-level abstention -- the honest source for fig 2')
     p.add_argument('--run-eval', default='results/icbhi_eval.json')
@@ -297,13 +318,15 @@ def main():
     print('Loading JSONs...')
     with open(args.prm_cal) as f:
         prm_cal = json.load(f)
+    with open(args.prm_cal_circor) as f:
+        prm_cal_circor = json.load(f)
     with open(args.rec_abstention) as f:
         rec_abst = json.load(f)
     with open(args.run_eval) as f:
         run_eval = json.load(f)
 
-    print('\nFigure 1: per-step AUROC')
-    fig_per_step_auroc(prm_cal, out_dir)
+    print('\nFigure 1: per-step AUROC (ICBHI vs CirCor cross-domain)')
+    fig_per_step_auroc(prm_cal, prm_cal_circor, out_dir)
 
     print('\nFigure 2: recording-level retention (PRM vs softmax-TS, calibration parity)')
     fig_coverage_icbhi(rec_abst, out_dir)
