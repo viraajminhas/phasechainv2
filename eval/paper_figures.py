@@ -223,8 +223,12 @@ def fig_attribution(prm_cal: Dict, run_eval: Dict, out_dir: Path):
 # ---------------------------------------------------------------------------
 
 def fig_contamination(out_dir: Path,
-                      v7_val: float = 0.765, v7_test: float = 0.608,
+                      v7_val: float = 0.741, v7_test: float = 0.608,
                       v10_val: float = 0.880, v10_test: float = 0.585):
+    """Apples-to-apples comparison: ICBHI score on both val and test for each
+    architecture. v7 val ICBHI computed by run_eval on the held-out val carve;
+    v10 val ICBHI from calibrate_thresholds.py log. Earlier drafts used v7
+    finding_acc on val (0.765) instead of v7 val ICBHI (0.741) -- corrected."""
     plt = _setup_mpl()
     fig, ax = plt.subplots(figsize=(5.6, 3.4))
     x = np.arange(2)
@@ -232,15 +236,15 @@ def fig_contamination(out_dir: Path,
     val_scores = [v7_val, v10_val]
     test_scores = [v7_test, v10_test]
     bars1 = ax.bar(x - width/2, val_scores, width,
-                   label='Val (patient-disjoint, in backbone training pool)',
+                   label='Val ICBHI (patient-disjoint, in backbone training pool)',
                    color='#7d9fc4', edgecolor='black', linewidth=0.6)
     bars2 = ax.bar(x + width/2, test_scores, width,
-                   label='Test (official ICBHI, unseen by backbone)',
+                   label='Test ICBHI (official ICBHI test, unseen by backbone)',
                    color='#3a6ea5', edgecolor='black', linewidth=0.6)
     ax.set_xticks(x)
     ax.set_xticklabels(['v7\n(frozen encoder + aggregator)',
                         'v10\n(full fine-tune)'])
-    ax.set_ylabel('Score (val: finding_acc; test: ICBHI score)')
+    ax.set_ylabel('ICBHI score')
     ax.set_ylim(0.0, 1.18)         # room for gap labels well above any bar
 
     # Bar value labels just above each bar

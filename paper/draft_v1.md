@@ -6,7 +6,7 @@
 
 ## Abstract (target 200 words)
 
-We introduce PhaseChain, a four-step decomposition of respiratory sound classification that exposes intermediate reasoning to verification, and AuscultPRM, a process reward model that scores each step independently. On the ICBHI 2017 challenge, our pipeline achieves an ICBHI score of **0.608** (95% CI 0.590–0.623), competitive with the published Patch-Mix CL baseline (0.624) while adding three properties absent from prior work: (i) PRM step scores are calibrated to true step correctness — macro AUROC of **0.788** (CI 0.757–0.817; p<0.0001 for all four steps), with the per-cycle finding step reaching AUROC 0.720; (ii) PRM-guided abstention significantly improves the ICBHI score over random retention at matched coverage — at 90% retention, lift = **+0.017 ICBHI** (p=0.0001); (iii) on failed reasoning chains, PRM correctly attributes the failure to the wrong step **66.5%** of the time (vs 25% chance, p<10⁻⁵). We further document a backbone-pretraining contamination effect: a publicly available ICBHI-trained AST encoder produces a **0.29 val/test gap** under full fine-tuning, invalidating standard val-based calibration. We show this effect is largely mitigated by the frozen-encoder + cycle-aggregator architecture used in our headline pipeline, and discuss implications for the field.
+We introduce PhaseChain, a four-step decomposition of respiratory sound classification that exposes intermediate reasoning to verification, and AuscultPRM, a process reward model that scores each step independently. On the ICBHI 2017 challenge, our pipeline achieves an ICBHI score of **0.608** (95% CI 0.590–0.623), competitive with the published Patch-Mix CL baseline (0.624) while adding three properties absent from prior work: (i) PRM step scores are calibrated to true step correctness — macro AUROC of **0.788** (CI 0.757–0.817; p<0.0001 for all four steps), with the per-cycle finding step reaching AUROC 0.720; (ii) PRM-guided abstention significantly improves the ICBHI score over random retention at matched coverage — at 90% retention, lift = **+0.017 ICBHI** (p=0.0001); (iii) on failed reasoning chains, PRM correctly attributes the failure to the wrong step **66.5%** of the time (vs 25% chance, p<10⁻⁵). We further document a backbone-pretraining contamination effect: a publicly available ICBHI-trained AST encoder produces a **0.295 val/test gap** under full fine-tuning, invalidating standard val-based calibration. The same backbone under a frozen-encoder + cycle-aggregator architecture (our headline pipeline) shows a **0.133 val/test gap** — less than half as large — supporting an architectural-mitigation argument that we develop in §5.2.
 
 ---
 
@@ -20,7 +20,7 @@ We introduce PhaseChain, a four-step decomposition of respiratory sound classifi
 **Contributions (3 bullets):**
 1. PhaseChain — a four-step decomposition of respiratory sound classification (quality gate → cycle segmentation → per-cycle finding → recording diagnosis), each step with auditable intermediate output.
 2. AuscultPRM — a process reward model that produces step-level confidence scores. Empirical validation: macro AUROC 0.788 vs step correctness, with all four step CIs strictly above 0.5.
-3. A backbone-pretraining contamination ablation: full fine-tuning of a publicly released ICBHI-pretrained backbone produces a 0.29 val/test gap, masking generalization failure. Our frozen-encoder + aggregator architecture limits this to 0.15.
+3. A backbone-pretraining contamination ablation: full fine-tuning of a publicly released ICBHI-pretrained backbone produces a 0.295 val/test gap, masking generalization failure. Our frozen-encoder + aggregator architecture limits this to 0.133, demonstrating an architectural mitigation.
 
 ---
 
@@ -44,8 +44,9 @@ Four steps, each with explicit intermediate output:
 
 ### 3.2 Pipeline architecture
 - Encoder: AST initialized from MIT/ast-finetuned-audioset-10-10 (Gong 2021), warm-started from the publicly released ICBHI-AST-SAM checkpoint (Atakanisik 2025), then **frozen** during downstream training. We discuss the choice of frozen-vs-fine-tune in §5.2.
-- Cycle aggregator: 2-layer transformer (768-d, 8-head, dropout 0.15) over up to 24 cycles per recording.
+- Cycle aggregator: 2-layer transformer (768-d, 8-head, FFN ×4, dropout 0.15) over up to 24 cycles per recording.
 - Heads: PhaseVerifyHeads producing quality, finding, and diagnosis logits (multi-task CE loss with weights 0.3 / 2.0 / 0.5).
+- Total params: 102M total / **16M trainable** (encoder is frozen at 86M).
 
 ### 3.3 AuscultPRM
 - Inputs: recording audio embedding (frozen pipeline output) + the four step outputs (logits, IoU, cycle counts).
@@ -80,7 +81,13 @@ Calibration on the deterministic baseline: ECE = 0.087, Brier = 0.103. Temperatu
 
 ### 4.3 PRM step calibration
 
-The first PRM property: step-level scores are calibrated to true step correctness. We measure this as the AUROC of (PRM step score) vs (binary step correctness label) on the 381 test recordings.
+The first PRM property: step-level scores are calibrated to true step correctness. Step correctness is a binary recording-level label (1 = step output is correct, 0 = incorrect) defined per step:
+- Step 1 (quality): predicted quality argmax matches GT
+- Step 2 (segmentation): IoU of predicted vs GT cycles ≥ 0.5
+- Step 3 (finding): per-cycle finding accuracy on valid cycles ≥ 0.7 *for that recording*
+- Step 4 (diagnosis): predicted diagnosis argmax matches GT
+
+We compute the AUROC of (PRM step score) vs (binary step correctness label) on the 381 test recordings.
 
 | Step | Det. correctness rate | PRM AUROC (95% CI) | p (vs AUROC=0.5) |
 |---|---|---|---|
@@ -90,7 +97,7 @@ The first PRM property: step-level scores are calibrated to true step correctnes
 | 4: Diagnosis | 0.942 | **0.935** (0.883, 0.969) | < 0.0001 |
 | **Macro** | — | **0.788** (0.757, 0.817) | < 0.0001 |
 
-All four step CIs are strictly above 0.5. The most informative steps are the easy-to-verify ones (quality, diagnosis), as expected. The clinically critical per-cycle finding step (where the bulk of the ICBHI cycle classification error lives) reaches AUROC 0.720 — a non-trivial result given the step's 49% baseline correctness rate. **[Figure 1 — per-step AUROC bars with 95% CIs]**
+All four step CIs are strictly above 0.5. The most informative steps are the easy-to-verify ones (quality, diagnosis), as expected. The clinically critical per-cycle finding step reaches AUROC 0.720 — a non-trivial result given that only 49.1% of recordings clear the ≥70% per-cycle accuracy threshold (the binary-label rate at the recording level). **[Figure 1 — per-step AUROC bars with 95% CIs]**
 
 ### 4.4 PRM-guided abstention beats random retention
 
@@ -133,9 +140,9 @@ The PRM step-AUROC results (§4.3) provide answers to all three. In a deployed c
 
 When a pipeline is initialized from a publicly available checkpoint pretrained on the same dataset (here, the ICBHI-AST-SAM backbone of Atakanisik 2025), standard held-out validation can mask poor generalization. We document this with a controlled comparison.
 
-**Setup:** Both v7 and v10 pipelines use the same ICBHI-pretrained AST-SAM backbone, the same official train/test split, and the same 20% patient-disjoint val carve from train. The only difference is the architecture downstream of the backbone: v7 freezes the encoder and trains a 2-layer cycle aggregator (5M trainable params); v10 fully fine-tunes the encoder with a linear head (86M trainable params).
+**Setup:** Both v7 and v10 pipelines use the same ICBHI-pretrained AST-SAM backbone, the same official train/test split, and the same 20% patient-disjoint val carve from train (val_seed=42, val_frac=0.20, deterministic by hash(patient_id)). All numbers are ICBHI score (apples-to-apples). The only difference is the architecture downstream of the backbone: v7 freezes the encoder and trains a 2-layer cycle aggregator (16M trainable / 102M total); v10 fully fine-tunes the encoder with a linear head (86M trainable / 86M total).
 
-**Result:** v10 achieves 0.880 val finding-accuracy but only 0.585 ICBHI on the official test set — a **0.29 val/test gap**. v7 achieves 0.765 val finding-accuracy and 0.608 ICBHI on test — a **0.15 val/test gap** (also inflated, but less so). Per-class logit calibration tuned on the v10 val set actively *hurts* test performance (calibrated test ICBHI = 0.572 vs uncalibrated 0.585), because val-distribution biases do not transfer to test. **[Figure 4 — val vs test bars by architecture]**
+**Result:** v10 achieves **0.880 val ICBHI** but only **0.585 test ICBHI** — a **0.295 val/test gap**. v7 achieves **0.741 val ICBHI** and **0.608 test ICBHI** — a **0.133 val/test gap**, less than half as large. Per-class logit calibration tuned on the v10 val set actively *hurts* test performance (calibrated test ICBHI = 0.572 vs uncalibrated 0.585), because val-distribution biases do not transfer to test. **[Figure 4 — val vs test bars by architecture]**
 
 **Mechanism:** The pretrained backbone has memorized features specific to the training-pool patients. Our val patients are a hash-deterministic 20% carve of those *same* training-pool patients, so they are in-distribution with the backbone but out-of-distribution with what unseen test patients look like. v10's full fine-tune amplifies these memorized features into the prediction; v7's frozen encoder + small unpretrained aggregator prevents most of the amplification.
 
