@@ -120,33 +120,39 @@ def fig_coverage_icbhi(abst: Dict, out_dir: Path):
     rstd_arr = np.array(rstd)
     band_lo = rmean_arr - 1.96 * rstd_arr
     band_hi = rmean_arr + 1.96 * rstd_arr
-    ax.fill_between(covs, band_lo, band_hi, color='gray', alpha=0.2,
+
+    # Random retention mean is, by construction, ~equal to the no-abstention
+    # baseline (random sampling preserves class proportions in expectation).
+    # We render only ONE reference line so they don't overlap as ghost lines.
+    ax.fill_between(covs, band_lo, band_hi, color='gray', alpha=0.22,
                     label='Random retention (95% interval)')
-    ax.plot(covs, rmean, color='gray', linewidth=1.2, linestyle='--',
-            label='Random retention (mean)')
+    ax.plot(covs, rmean, color='gray', linewidth=1.4, linestyle='--',
+            label=f'Random retention mean ≈ baseline ({baseline:.3f})')
     ax.plot(covs, prm, 'o-', color='#3a6ea5', linewidth=2, markersize=6,
             label='PRM-guided retention')
-    ax.axhline(baseline, color='black', linestyle=':', linewidth=0.8,
-               label=f'No abstention (ICBHI = {baseline:.3f})')
 
-    # Place p-value annotations BELOW each PRM point so they don't collide
-    # with the title at the top of the axes.
+    # Place p-value annotations ABOVE each PRM point, with consistent
+    # `p<0.001` formatting (p=0.000 was misleading).
+    def _fmt_p(p):
+        if p < 0.001:
+            return 'p<0.001'
+        return f'p={p:.3f}'
     for c, prm_val, p_p in zip(covs, prm, pvals):
         sig = '***' if p_p < 0.001 else ('**' if p_p < 0.01 else ('*' if p_p < 0.05 else 'n.s.'))
-        ax.annotate(f'p={p_p:.3f}\n{sig}',
-                    xy=(c, prm_val), xytext=(0, -28),
-                    textcoords='offset points', ha='center', va='top')
+        ax.annotate(f'{_fmt_p(p_p)}\n{sig}',
+                    xy=(c, prm_val), xytext=(0, 8),
+                    textcoords='offset points', ha='center', va='bottom')
 
     ax.set_xlabel('Coverage (fraction of cycles retained)')
     ax.set_ylabel('ICBHI score')
     ax.set_xlim(0.4, 1.0)
     ax.invert_xaxis()
-    # Pad y so the title doesn't crowd; data range is ~0.59 to 0.625.
+    # Pad y for label headroom above PRM points + title.
     y_lo = min(min(band_lo), baseline) - 0.005
-    y_hi = max(max(prm), max(band_hi)) + 0.012
+    y_hi = max(max(prm), max(band_hi)) + 0.020
     ax.set_ylim(y_lo, y_hi)
     ax.set_title('Cycle-level abstention: PRM-guided vs random retention',
-                 pad=10)
+                 pad=12)
     ax.legend(loc='lower left', framealpha=0.95)
     fig.tight_layout()
     _save(fig, out_dir / 'fig2_coverage_icbhi')
