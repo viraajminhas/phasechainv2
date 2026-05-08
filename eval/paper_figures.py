@@ -154,8 +154,8 @@ def fig_coverage_icbhi(rec_abst: Dict, out_dir: Path):
                label=f'No-abstention baseline ({baseline:.3f})')
 
     ax.set_xticks(x)
-    ax.set_xticklabels([f'coverage = {c:.2f}\n({int(round(c * rec_abst["n_recordings"]))} of '
-                        f'{rec_abst["n_recordings"]} recordings retained)'
+    n_rec = rec_abst['n_recordings']
+    ax.set_xticklabels([f'coverage = {c:.2f}\n(n = {int(round(c * n_rec))})'
                         for c in covs])
     ax.set_ylabel('ICBHI score on retained cycles')
     y_lo = min(min(rmean) - 0.04, baseline - 0.03)
