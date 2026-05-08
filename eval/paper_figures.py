@@ -259,10 +259,6 @@ def fig_contamination(out_dir: Path,
         gap = vv - tv
         ax.annotate(f'gap = +{gap:.3f}', xy=(i, gap_y),
                     ha='center', va='bottom', fontweight='bold')
-        # Faint vertical guide showing where the gap is measured
-        ax.annotate('', xy=(i - width/2, vv), xytext=(i + width/2, tv),
-                    arrowprops=dict(arrowstyle='-', linestyle=':',
-                                    color='gray', linewidth=0.6))
 
     ax.set_title('Backbone contamination: val/test gap by architecture',
                  pad=10)
