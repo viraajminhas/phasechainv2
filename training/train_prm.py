@@ -232,9 +232,12 @@ def build_prm_trainer(cfg: DictConfig, run_name: str) -> L.Trainer:
     )
 
 
-def main(dataset: str, pipeline_ckpt: str, run_name_suffix: str = ''):
+def main(dataset: str, pipeline_ckpt: str, run_name_suffix: str = '',
+         seed_override: int = None, run_name_override: str = None):
     cfg = build_cfg(dataset)
-    L.seed_everything(int(cfg.seed), workers=True)
+    seed = int(seed_override) if seed_override is not None else int(cfg.seed)
+    L.seed_everything(seed, workers=True)
+    print(f'PRM training seed: {seed}')
     # A100 / Ampere+ tensor-core acceleration; harmless on older GPUs
     torch.set_float32_matmul_precision('high')
 
@@ -257,13 +260,23 @@ def main(dataset: str, pipeline_ckpt: str, run_name_suffix: str = ''):
     total = sum(p.numel() for p in module.parameters())
     print(f'PRM trainable params: {trainable/1e6:.2f} M (frozen pipeline: {total/1e6:.2f} M total)')
 
-    run_name = f'{cfg.dataset.name}_prm{run_name_suffix}'
+    if run_name_override is not None:
+        run_name = run_name_override
+    else:
+        run_name = f'{cfg.dataset.name}_prm{run_name_suffix}'
     trainer = build_prm_trainer(cfg, run_name)
     trainer.fit(module, datamodule=dm)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 4 or sys.argv[1] not in ('lung', 'heart') or sys.argv[2] != '--pipeline-ckpt':
-        print('Usage: python -m training.train_prm {lung|heart} --pipeline-ckpt <path>')
-        sys.exit(1)
-    main(sys.argv[1], sys.argv[3])
+    import argparse
+    p = argparse.ArgumentParser()
+    p.add_argument('dataset', choices=['lung', 'heart'])
+    p.add_argument('--pipeline-ckpt', required=True)
+    p.add_argument('--seed', type=int, default=None,
+                   help='Override training seed (for multi-seed PRM runs)')
+    p.add_argument('--run-name', default=None,
+                   help='Override default run_name (e.g. icbhi_prm_seed123)')
+    args = p.parse_args()
+    main(args.dataset, args.pipeline_ckpt,
+         seed_override=args.seed, run_name_override=args.run_name)
