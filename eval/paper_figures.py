@@ -128,12 +128,12 @@ def fig_coverage_icbhi(rec_abst: Dict, out_dir: Path):
 
     fig, ax = plt.subplots(figsize=(6.2, 3.6))
 
-    # Random retention with error bar showing 95% interval (1.96 sigma)
-    rand_err = [1.96 * s for s in rstd]
+    # Random retention -- no error bars (they overlapped the value labels and
+    # added more clutter than information; the parity story doesn't depend on
+    # the random spread).
     ax.bar(x - width, rmean, width,
-           yerr=rand_err, capsize=4,
            color='#cccccc', edgecolor='black', linewidth=0.6,
-           label='Random retention (mean, 95% interval)')
+           label='Random retention (mean)')
     ax.bar(x,         prm, width,
            color='#3a6ea5', edgecolor='black', linewidth=0.6,
            label='PRM-step3 retention')
