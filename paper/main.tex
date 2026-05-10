@@ -226,7 +226,14 @@ ENS\_neg\_entropy ($M=3$)  & 0.722 & (0.707, 0.738) & $+0.126$ & $<10^{-4}$ \\
 \end{tabular}
 \end{table}
 
-The PRM cycle head with ensemble disagreement features substantially outperforms every standard baseline on both domains at paired bootstrap $p<10^{-4}$. The 95\% confidence intervals do not overlap between PRM and any baseline. The PRM also beats the deep-ensemble entropy baseline directly ($\Delta = +0.074$ lung / $+0.027$ heart, both $p<10^{-4}$), demonstrating that its non-linear combination of finding logits and ensemble disagreement features captures correctness-ranking information that no individual signal can match.
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_selective_auroc.pdf}
+\caption{Per-cycle selective classification AUROC: PRM\_cycle with ensemble disagreement features substantially outperforms softmax variants and the deep-ensemble entropy baseline on both ICBHI 2017 (lung, $n=2756$ cycles) and PhysioNet 2022 CirCor (heart, $n=11{,}723$ cycles). Error bars are 95\% bootstrap CIs. The PRM win over temperature-scaled softmax is $+0.083$ (lung) and $+0.153$ (heart); paired bootstrap $p<10^{-4}$ on both domains.}
+\label{fig:selective_auroc}
+\end{figure}
+
+The PRM cycle head with ensemble disagreement features substantially outperforms every standard baseline on both domains at paired bootstrap $p<10^{-4}$ (Figure~\ref{fig:selective_auroc}). The 95\% confidence intervals do not overlap between PRM and any baseline. The PRM also beats the deep-ensemble entropy baseline directly ($\Delta = +0.074$ lung / $+0.027$ heart, both $p<10^{-4}$), demonstrating that its non-linear combination of finding logits and ensemble disagreement features captures correctness-ranking information that no individual signal can match.
 
 \textbf{Comparison with fixed-coverage retention.} Table~\ref{tab:selective} reports the same comparison at fixed coverage levels using the ICBHI score on retained cycles (recording-level granularity). At fixed coverage all sources are statistically tied --- a finding apparently in tension with the AUROC results above. The discrepancy is real and informative: ICBHI score on retained cycles weights class composition (ICBHI score $=(\text{Sp}+\text{Se})/2$ averages class-balanced recalls), so a method that retains a class-balanced top-$k$ subset of cycles can match a method with better global ranking. AUROC removes this confound by averaging over all (correct, incorrect) paired comparisons. We report both metrics: AUROC for unbiased ranking-quality comparison, and the fixed-coverage retention numbers for clinically relevant operating points.
 
@@ -354,7 +361,7 @@ When a pipeline is initialized from a publicly available checkpoint pretrained o
 \begin{figure}[h]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig4_contamination.pdf}
-\caption{Backbone-pretraining contamination: val/test ICBHI score gap by architecture. Both v7 and v10 use the same ICBHI-pretrained AST-SAM backbone. v10 (full fine-tune) shows a 0.295 gap; v7 (frozen encoder + aggregator) limits it to 0.133.}
+\caption{Backbone-pretraining contamination: val/test ICBHI score gap by architecture and backbone provenance. Left two bars use the ICBHI-AST-SAM backbone: v7 (frozen + aggregator) limits the gap to 0.133, v10 (full fine-tune) widens it to 0.295. Rightmost bar: v10 trained from the raw AudioSet AST without the ICBHI overlay collapses the gap to 0.010, isolating $\sim$0.285 ICBHI as the contamination effect rather than full-FT overfitting capacity.}
 \label{fig:contamination}
 \end{figure}
 
