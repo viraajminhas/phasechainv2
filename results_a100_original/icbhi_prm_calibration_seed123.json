@@ -1,0 +1,82 @@
+{
+  "n_test_recordings": 381,
+  "best_of_n": 8,
+  "per_step_auroc": {
+    "step1_quality": 0.8710284280936456,
+    "step2_segmentation": 0.6296379204208405,
+    "step3_finding": 0.7135967813051146,
+    "step4_diagnosis": 0.933994708994709,
+    "macro": 0.7870644597035774
+  },
+  "per_step_auroc_ci": {
+    "step1_quality": {
+      "mean": 0.8719344130397367,
+      "lo": 0.7997352191491854,
+      "hi": 0.9345076784101175,
+      "p_above_0.5": 0.0
+    },
+    "step2_segmentation": {
+      "mean": 0.6301145832630882,
+      "lo": 0.5742357656163626,
+      "hi": 0.6880344092177121,
+      "p_above_0.5": 0.0
+    },
+    "step3_finding": {
+      "mean": 0.713279049928759,
+      "lo": 0.6591579761743079,
+      "hi": 0.7670180251952364,
+      "p_above_0.5": 0.0
+    },
+    "step4_diagnosis": {
+      "mean": 0.9333408048093765,
+      "lo": 0.8700171232876712,
+      "hi": 0.9748509741203839,
+      "p_above_0.5": 0.0
+    },
+    "macro": {
+      "mean": 0.78716721276024,
+      "lo": 0.7597147933356613,
+      "hi": 0.8147151499025839,
+      "p_above_0.5": 0.0
+    }
+  },
+  "abstention": {
+    "coverage_0.90": {
+      "coverage": 0.9,
+      "n_kept": 343,
+      "prm_accuracy": 0.9416909620991254,
+      "random_acc_mean": 0.9448851311953352,
+      "random_acc_std": 0.003905901139935389,
+      "random_acc_95": 0.9504373177842566,
+      "p_value": 0.8963103689631037,
+      "lift_over_random": -0.0031941690962098424
+    },
+    "coverage_0.70": {
+      "coverage": 0.7,
+      "n_kept": 267,
+      "prm_accuracy": 0.9588014981273408,
+      "random_acc_mean": 0.944823595505618,
+      "random_acc_std": 0.007614822254136871,
+      "random_acc_95": 0.9588014981273408,
+      "p_value": 0.057894210578942104,
+      "lift_over_random": 0.013977902621722826
+    },
+    "coverage_0.50": {
+      "coverage": 0.5,
+      "n_kept": 190,
+      "prm_accuracy": 0.9842105263157894,
+      "random_acc_mean": 0.9449347368421053,
+      "random_acc_std": 0.011631919785432522,
+      "random_acc_95": 0.9631578947368421,
+      "p_value": 0.0006999300069993001,
+      "lift_over_random": 0.03927578947368415
+    }
+  },
+  "attribution": {
+    "n_failed_chains": 271,
+    "n_correct_attributions": 189,
+    "attribution_accuracy": 0.6974169741697417,
+    "chance": 0.25,
+    "p_value_vs_chance": 8.041696628604748e-54
+  }
+}
