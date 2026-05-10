@@ -1,0 +1,147 @@
+{
+  "n_test_cycles": 2756,
+  "baseline_icbhi": {
+    "icbhi_score": 0.6031257751617851,
+    "sensitivity": 0.3797790994052676,
+    "specificity": 0.8264724509183027,
+    "per_class_recall": [
+      0.8264724509183027,
+      0.47303543913713403,
+      0.24415584415584415,
+      0.32167832167832167
+    ],
+    "confusion_matrix": [
+      [
+        1305,
+        164,
+        82,
+        28
+      ],
+      [
+        316,
+        307,
+        11,
+        15
+      ],
+      [
+        181,
+        32,
+        94,
+        78
+      ],
+      [
+        46,
+        20,
+        31,
+        46
+      ]
+    ]
+  },
+  "temperature": 0.7,
+  "sources": {
+    "PRM_cycle": {
+      "coverage_0.90": {
+        "coverage": 0.9,
+        "n_kept": 2480,
+        "icbhi": 0.6278360059047863,
+        "random_icbhi_mean": 0.6031127387329491,
+        "random_icbhi_std": 0.002864178447617412,
+        "lift_over_random": 0.02472326717183715,
+        "p_value": 9.999000099990002e-05
+      },
+      "coverage_0.70": {
+        "coverage": 0.7,
+        "n_kept": 1929,
+        "icbhi": 0.6566305254378648,
+        "random_icbhi_mean": 0.6030764454167584,
+        "random_icbhi_std": 0.005625177498429822,
+        "lift_over_random": 0.0535540800211064,
+        "p_value": 9.999000099990002e-05
+      },
+      "coverage_0.50": {
+        "coverage": 0.5,
+        "n_kept": 1378,
+        "icbhi": 0.6531827223643081,
+        "random_icbhi_mean": 0.6031380936781772,
+        "random_icbhi_std": 0.008575760086748766,
+        "lift_over_random": 0.05004462868613091,
+        "p_value": 9.999000099990002e-05
+      }
+    },
+    "Softmax_max": {
+      "coverage_0.90": {
+        "coverage": 0.9,
+        "n_kept": 2480,
+        "icbhi": 0.6238075826065537,
+        "random_icbhi_mean": 0.6031127387329491,
+        "random_icbhi_std": 0.002864178447617412,
+        "lift_over_random": 0.02069484387360454,
+        "p_value": 9.999000099990002e-05
+      },
+      "coverage_0.70": {
+        "coverage": 0.7,
+        "n_kept": 1929,
+        "icbhi": 0.6453156382116979,
+        "random_icbhi_mean": 0.6030764454167584,
+        "random_icbhi_std": 0.005625177498429822,
+        "lift_over_random": 0.042239192794939484,
+        "p_value": 9.999000099990002e-05
+      },
+      "coverage_0.50": {
+        "coverage": 0.5,
+        "n_kept": 1378,
+        "icbhi": 0.6589807015440944,
+        "random_icbhi_mean": 0.6031380936781772,
+        "random_icbhi_std": 0.008575760086748766,
+        "lift_over_random": 0.055842607865917215,
+        "p_value": 9.999000099990002e-05
+      }
+    },
+    "SoftmaxTS_max(T=0.7)": {
+      "coverage_0.90": {
+        "coverage": 0.9,
+        "n_kept": 2480,
+        "icbhi": 0.6228300712822296,
+        "random_icbhi_mean": 0.6031127387329491,
+        "random_icbhi_std": 0.002864178447617412,
+        "lift_over_random": 0.01971733254928043,
+        "p_value": 9.999000099990002e-05
+      },
+      "coverage_0.70": {
+        "coverage": 0.7,
+        "n_kept": 1929,
+        "icbhi": 0.6457394161607661,
+        "random_icbhi_mean": 0.6030764454167584,
+        "random_icbhi_std": 0.005625177498429822,
+        "lift_over_random": 0.04266297074400771,
+        "p_value": 9.999000099990002e-05
+      },
+      "coverage_0.50": {
+        "coverage": 0.5,
+        "n_kept": 1378,
+        "icbhi": 0.659248307864071,
+        "random_icbhi_mean": 0.6031380936781772,
+        "random_icbhi_std": 0.008575760086748766,
+        "lift_over_random": 0.05611021418589379,
+        "p_value": 9.999000099990002e-05
+      }
+    }
+  },
+  "paired": {
+    "coverage_0.90": {
+      "coverage": 0.9,
+      "icbhi_a_minus_b": 0.005005934622556718,
+      "p_value_two_sided": 0.3180681931806819
+    },
+    "coverage_0.70": {
+      "coverage": 0.7,
+      "icbhi_a_minus_b": 0.010891109277098687,
+      "p_value_two_sided": 0.267973202679732
+    },
+    "coverage_0.50": {
+      "coverage": 0.5,
+      "icbhi_a_minus_b": -0.006065585499762882,
+      "p_value_two_sided": 0.6946305369463054
+    }
+  }
+}

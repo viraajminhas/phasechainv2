@@ -1,0 +1,68 @@
+W0509 22:19:38.669000 33868 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+Seed set to 42
+[ablation] backbone overlay DISABLED -- encoder will load from MIT/ast-finetuned-audioset only
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 13187.34it/s]
+[transformers] [1mASTModel LOAD REPORT[0m from: MIT/ast-finetuned-audioset-10-10-0.4593
+Key                         | Status     |  | 
+----------------------------+------------+--+-
+classifier.dense.bias       | UNEXPECTED |  | 
+classifier.layernorm.bias   | UNEXPECTED |  | 
+classifier.dense.weight     | UNEXPECTED |  | 
+classifier.layernorm.weight | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+[PerCyclePipeline] enabled AST gradient_checkpointing for fine-tune
+PerCycle: trainable / total params: 86.19M / 86.19M
+Seed: 42
+[v10] SAM optimizer enabled (rho=0.05) -- 2x per-step compute
+[v10] RepAugment enabled (minority=[2, 3])
+[v10] cyclic padding enabled (audio repeat instead of zero-pad)
+Using bfloat16 Automatic Mixed Precision (AMP)
+GPU available: True (cuda), used: True
+TPU available: False, using: 0 TPU cores
+\U0001f4a1 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+Loading `train_dataloader` to estimate number of stepping batches.
+C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\utilities\_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+W0509 22:19:44.052000 28748 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+W0509 22:19:48.941000 32012 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+W0509 22:19:53.824000 3240 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+W0509 22:19:58.794000 29792 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\utilities\model_summary\model_summary.py:242: Precision bf16-mixed is not supported by the model summary.  Estimated model size in MB will not be accurate. Using 32 bits instead.
++------------------------------------------------------+
+|   | Name       | Type       | Params | Mode  | FLOPs |
+|---+------------+------------+--------+-------+-------|
+| 0 | encoder    | ASTEncoder | 86.2 M | train |     0 |
+| 1 | dropout    | Dropout    |      0 | train |     0 |
+| 2 | head       | Linear     |  3.1 K | train |     0 |
+| 3 | repaugment | RepAugment |      0 | train |     0 |
++------------------------------------------------------+
+Trainable params: 86.2 M                                                       
+Non-trainable params: 0                                                        
+Total params: 86.2 M                                                           
+Total estimated model params size (MB): 344                                    
+Modules in train mode: 4                                                       
+Modules in eval mode: 212                                                      
+Total FLOPs: 0                                                                 
+W0509 22:20:03.572000 10924 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+W0509 22:20:08.359000 26212 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+W0509 22:20:13.267000 34860 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+W0509 22:20:18.146000 8416 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
+C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\loops\fit_loop.py:534: Found 212 module(s) in eval mode at the start of training. This may lead to unexpected behavior during training. If this is intentional, you can ignore this warning.
+C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\torch\optim\lr_scheduler.py:1195: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  scheduler.step()
+`Trainer.fit` stopped: `max_epochs=20` reached.
+Epoch 19/19 ---------------- 426/426 0:02:05 •       3.39it/s v_num: 0.000     
+                                     0:00:00                  train/loss_step: 
+                                                              0.410            
+                                                              val/finding_acc: 
+                                                              0.574            
+                                                              train/loss_epoch:
+                                                              0.512            
+
+Final val:
+  val/loss: 1.4993
+  val/finding_acc: 0.5739
+  val/sensitivity_batch: 0.5067
+  val/specificity_batch: 0.5878
