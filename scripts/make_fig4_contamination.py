@@ -49,7 +49,6 @@ fig, ax = plt.subplots(figsize=(5.0, 3.4))
 bars = ax.bar(labels, gaps, color=colors, edgecolor='black', linewidth=0.7, width=0.65)
 
 ax.set_ylabel('Val/Test ICBHI score gap', fontsize=11)
-ax.set_ylim(0, 0.36)
 ax.axhline(0, color='black', linewidth=0.5)
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
@@ -60,16 +59,20 @@ for bar, g in zip(bars, gaps):
             f'{g:.3f}',
             ha='center', va='bottom', fontsize=10, fontweight='bold')
 
-# Annotate the contamination delta between v10-overlay and v10-AudioSet
-# in a side margin (between bars 1 and 2 instead of crossing bar 2's label).
+# Annotate the contamination delta with a U-shaped bracket above bars 2 and 3,
+# clearly separated from the "0.295" value label (which extends ~0.015 above bar top).
 contam = v10_overlay_gap - audioset_gap
-arrow_x = 1.55
-ax.annotate('', xy=(arrow_x, audioset_gap),
-            xytext=(arrow_x, v10_overlay_gap),
-            arrowprops=dict(arrowstyle='<->', color='#c1272d', lw=1.4))
-ax.text(arrow_x + 0.06, (v10_overlay_gap + audioset_gap) / 2,
-        f'$\\sim${contam:.3f}\ncontamination\neffect',
-        fontsize=9, color='#c1272d', va='center', ha='left')
+y_bracket = 0.42
+ax.plot([1, 1, 2, 2],
+        [v10_overlay_gap + 0.045, y_bracket, y_bracket, audioset_gap + 0.045],
+        color='#c1272d', lw=1.2)
+ax.text(1.5, y_bracket + 0.008,
+        f'$\\sim${contam:.3f} contamination effect',
+        ha='center', va='bottom', color='#c1272d',
+        fontsize=9, fontweight='bold')
+
+# Extend y-limit to fit the raised bracket and label.
+ax.set_ylim(0, 0.48)
 
 ax.tick_params(axis='x', labelsize=9)
 plt.tight_layout()
