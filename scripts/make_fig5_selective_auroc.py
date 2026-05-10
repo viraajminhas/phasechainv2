@@ -81,21 +81,23 @@ for ax, data, delta, p_val, title in panels:
     ax.axhline(0.5, color='black', linewidth=0.5, linestyle=':')
     ax.set_xticks(x)
     ax.set_xticklabels(SRC_LABELS, fontsize=9)
-    ax.set_ylim(0.5, 0.82)
-    ax.set_title(title, fontsize=11)
+    ax.set_ylim(0.5, 0.86)
+    ax.set_title(title, fontsize=11, pad=22)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
-    for bar, v in zip(bars, aurocs):
-        ax.text(bar.get_x() + bar.get_width() / 2, v + 0.012,
-                f'{v:.3f}', ha='center', va='bottom', fontsize=8.5)
+    # Position value labels above the upper CI cap so they don't collide.
+    for xi, v, hi in zip(x, aurocs, upper):
+        ax.text(xi, hi + 0.008, f'{v:.3f}',
+                ha='center', va='bottom', fontsize=8.5)
 
-    # Annotate PRM win vs SoftmaxTS_max.
+    # Annotate PRM win vs SoftmaxTS_max above the title.
     if p_val < 1e-3:
-        annot = rf'$\Delta=+{delta:.3f}$' + '\n' + r'$p<10^{-4}$'
+        annot = rf'$\Delta=+{delta:.3f}$, $p<10^{{-4}}$'
     else:
-        annot = rf'$\Delta=+{delta:.3f}$' + '\n' + rf'$p={p_val:.3f}$'
-    ax.text(3, 0.815, annot, ha='center', va='top', fontsize=9,
+        annot = rf'$\Delta=+{delta:.3f}$, $p={p_val:.3f}$'
+    ax.text(0.5, 1.005, annot, transform=ax.transAxes,
+            ha='center', va='bottom', fontsize=9,
             color='#c1272d', fontweight='bold')
 
 axes[0].set_ylabel('Per-cycle selective AUROC', fontsize=11)

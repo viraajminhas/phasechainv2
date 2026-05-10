@@ -60,13 +60,16 @@ for bar, g in zip(bars, gaps):
             f'{g:.3f}',
             ha='center', va='bottom', fontsize=10, fontweight='bold')
 
-# Annotate the contamination delta between v10-overlay and v10-AudioSet.
+# Annotate the contamination delta between v10-overlay and v10-AudioSet
+# in a side margin (between bars 1 and 2 instead of crossing bar 2's label).
 contam = v10_overlay_gap - audioset_gap
-ax.annotate('', xy=(2, audioset_gap + 0.005), xytext=(2, v10_overlay_gap - 0.005),
+arrow_x = 1.55
+ax.annotate('', xy=(arrow_x, audioset_gap),
+            xytext=(arrow_x, v10_overlay_gap),
             arrowprops=dict(arrowstyle='<->', color='#c1272d', lw=1.4))
-ax.text(2.15, (v10_overlay_gap + audioset_gap) / 2,
+ax.text(arrow_x + 0.06, (v10_overlay_gap + audioset_gap) / 2,
         f'$\\sim${contam:.3f}\ncontamination\neffect',
-        fontsize=9, color='#c1272d', va='center')
+        fontsize=9, color='#c1272d', va='center', ha='left')
 
 ax.tick_params(axis='x', labelsize=9)
 plt.tight_layout()
