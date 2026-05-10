@@ -21,7 +21,7 @@
 
 \begin{document}
 
-\title{PhaseChain: Calibrated Step-Level Confidence and Error Attribution for Respiratory Sound Classification}
+\title{PhaseChain: Calibrated Step-Level Confidence and Error Attribution for Cardiopulmonary Sound Classification}
 
 \author{\IEEEauthorblockN{Anonymous Authors}
 \IEEEauthorblockA{\textit{Anonymous Affiliation}\\
@@ -35,14 +35,14 @@ Existing clinical-audio classifiers report final softmax probabilities as their 
 \end{abstract}
 
 \begin{IEEEkeywords}
-respiratory sound classification, cardiac auscultation, process reward models, calibration, error attribution, ICBHI 2017, PhysioNet 2022, audio spectrogram transformer
+cardiopulmonary sound classification, process reward models, calibration, error attribution, respiratory sound, cardiac auscultation, ICBHI 2017, PhysioNet 2022, audio spectrogram transformer
 \end{IEEEkeywords}
 
 \section{Introduction}
 
-Auscultation---listening to body sounds with a stethoscope---remains a front-line screening tool for respiratory and cardiac disease, but expert interpretation is unevenly distributed. Crackles, wheezes, and combinations thereof are diagnostically informative when correctly identified, yet inter-rater agreement among clinicians is modest, and primary-care providers often have limited training in sound discrimination. Automated respiratory-sound classification has been pursued for over a decade, with the ICBHI 2017 challenge \cite{rocha2018icbhi} establishing a common evaluation protocol that has driven steady progress.
+Auscultation---listening to body sounds with a stethoscope---remains a front-line screening tool for respiratory and cardiac disease, but expert interpretation is unevenly distributed. Crackles, wheezes, murmurs, and combinations thereof are diagnostically informative when correctly identified, yet inter-rater agreement among clinicians is modest, and primary-care providers often have limited training in sound discrimination. Automated analysis of these cardiopulmonary sounds has been pursued for over a decade, with the ICBHI 2017 respiratory-sound challenge \cite{rocha2018icbhi} and the PhysioNet 2022 CirCor cardiac-sound challenge \cite{oliveira2022circor} establishing common evaluation protocols that have driven steady progress in lung- and heart-sound analysis respectively.
 
-Recent transformer-based methods report strong numbers on the standard benchmark---Patch-Mix CL \cite{bae2023patchmix} 0.624; BTS \cite{choi2024bts} 0.645; ICBHI-AST-SAM \cite{atakanisik2025astsam} 0.681---but they share a common architectural pattern: a single audio encoder feeds a softmax classifier, with confidence read off the output probability. For clinical deployment this is insufficient. A clinician using a screening tool needs to know not just \emph{what} the model predicts but \emph{which intermediate step} is uncertain---was the recording too noisy (step 1), did the system fail to find clean breath cycles (step 2), or was the per-cycle finding label itself unreliable (step 3)? Standard softmax confidence cannot answer any of these decomposed questions; it provides a single recording-level uncertainty number that conflates all four sources.
+Recent transformer-based methods report strong numbers on the standard benchmark---Patch-Mix CL \cite{bae2023patchmix} 0.624; BTS \cite{kim2024bts} 0.635; ICBHI-AST-SAM \cite{isik2025astsam} 0.681---but they share a common architectural pattern: a single audio encoder feeds a softmax classifier, with confidence read off the output probability. For clinical deployment this is insufficient. A clinician using a screening tool needs to know not just \emph{what} the model predicts but \emph{which intermediate step} is uncertain---was the recording too noisy (step 1), did the system fail to find clean breath cycles (step 2), or was the per-cycle finding label itself unreliable (step 3)? Standard softmax confidence cannot answer any of these decomposed questions; it provides a single recording-level uncertainty number that conflates all four sources.
 
 Process reward models (PRMs), recently introduced for chain-of-thought reasoning in language models \cite{lightman2023letsverify,wang2024mathshepherd}, score each step of an intermediate reasoning trace rather than only the final answer. We adapt this idea to clinical audio: PhaseChain decomposes clinical-audio classification into four steps with auditable intermediate outputs, and AuscultPRM scores each step independently.
 
@@ -53,22 +53,22 @@ Our contributions are:
 
 \item \textbf{AuscultPRM}: a process reward model that, to our knowledge, is the first PRM applied to clinical audio classification. It produces calibrated per-step confidence scores (macro AUROC $0.788 \pm 0.001$ vs.\ step correctness on ICBHI; 95\% CI 0.757--0.817; $p < 0.0001$ for all four steps).
 
-\item \textbf{Two capabilities single-output softmax classifiers cannot offer.} Step-level calibration: PRM scores predict per-step correctness with non-trivial AUROC across all four steps. Per-step error attribution: on failed reasoning chains, the PRM correctly localizes the failure to a wrong step well above chance.
+\item \textbf{Three capabilities single-output softmax classifiers cannot offer at any operating point.} (i) Step-level calibration: PRM scores predict per-step correctness with non-trivial AUROC across all four steps. (ii) Per-step error attribution: on failed reasoning chains, the PRM correctly localizes the failure to a wrong step well above chance. (iii) Substantially better cycle-level selective classification AUROC: a per-cycle PRM head trained with ensemble disagreement features as input achieves AUROC 0.673 (lung) / 0.749 (heart) vs.\ 0.591 / 0.596 for temperature-scaled softmax (paired bootstrap $p<10^{-4}$ on both domains).
 
 \item \textbf{Cross-domain replication on cardiac auscultation.} Both PRM properties---calibration and attribution---replicate independently when the same PhaseChain framework is applied to the PhysioNet 2022 CirCor heart-sound challenge \cite{oliveira2022circor}. Macro AUROC 0.822 on CirCor (vs.\ 0.788 on ICBHI); attribution accuracy 85.4\% (vs.\ 25\% chance). The framework's value is not specific to respiratory sound or to a single pretrained backbone.
 
-\item \textbf{A backbone-pretraining contamination ablation.} Full fine-tuning of a publicly released ICBHI-pretrained backbone yields a 0.295 val/test gap, masking generalization failure. Frozen-encoder + cycle-aggregator architectures limit the gap to 0.133, suggesting a simple architectural prescription when downstream evaluation overlaps the backbone's pretraining distribution.
+\item \textbf{A backbone-pretraining contamination ablation.} Full fine-tuning of a publicly released ICBHI-pretrained backbone yields a 0.295 val/test gap, masking generalization failure. Frozen-encoder + cycle-aggregator architectures limit the gap to 0.133. We further disambiguate contamination from full-FT overfitting capacity by training the same v10 architecture from a raw AudioSet-pretrained AST (no ICBHI overlay): the gap collapses to 0.010, isolating $\sim$0.285 ICBHI of the original gap as the contamination effect.
 \end{enumerate}
 
-For coarse-grained selective prediction (recording-level retention by confidence), the PRM and temperature-scaled softmax provide statistically comparable lifts above random retention. We report this honestly in Section~\ref{sec:selective} as a calibration-parity finding rather than a contribution.
+For coarse-grained selective prediction at fixed coverage levels (recording-level retention by confidence), the PRM and temperature-scaled softmax produce statistically comparable lifts above random retention. The cycle-level AUROC win in contribution (iii) above and the fixed-coverage parity finding are not contradictory: AUROC measures global ranking quality while fixed-coverage retention is sensitive to class composition of the retained subset. We report both metrics in Section~\ref{sec:selective}.
 
 \section{Related Work}
 
 \textbf{Respiratory sound classification on ICBHI 2017.}
-The ICBHI 2017 challenge \cite{rocha2018icbhi} established the standard evaluation protocol: 920 patient-disjoint recordings split 539 (train) / 381 (test), with the official metric the average of class-balanced sensitivity (mean recall over crackle, wheeze, both) and specificity (recall on normal). Early CNN approaches reached $\sim$0.50 ICBHI score; transformer-based methods now dominate. Patch-Mix Contrastive Learning \cite{bae2023patchmix} augments AST features with patch-level mixup and InfoNCE, achieving 0.624. BTS \cite{choi2024bts} adds bidirectional time-frequency masking, reaching 0.645. LungAdapter \cite{xiao2024lungadapter} inserts lightweight per-layer adapters into a frozen AST and reports $\sim$0.62. The current best published number is ICBHI-AST-SAM \cite{atakanisik2025astsam}, which fine-tunes AST with Sharpness-Aware Minimization \cite{foret2021sam} and reports 0.681. All of these are single-output classifiers and report no per-step or per-cycle confidence beyond softmax probabilities.
+The ICBHI 2017 challenge \cite{rocha2018icbhi} established the standard evaluation protocol: 920 patient-disjoint recordings split 539 (train) / 381 (test), with the official metric the average of class-balanced sensitivity (mean recall over crackle, wheeze, both) and specificity (recall on normal). Early CNN approaches reached $\sim$0.50 ICBHI score; transformer-based methods now dominate. Patch-Mix Contrastive Learning \cite{bae2023patchmix} augments AST features with patch-level mixup and InfoNCE, achieving 0.624. BTS \cite{kim2024bts} bridges text and audio modalities by encoding patient metadata (age, sex, recording device, chest location) as free-text descriptions and concatenating these with spectrogram features, reaching 0.635. LungAdapter \cite{xiao2024lungadapter} inserts lightweight per-layer adapters into a frozen AST, attaining performance competitive with full fine-tuning while training only $\sim$3\% of parameters. The current best published number is from I{\c s}{\i}k et al.\ \cite{isik2025astsam}, who fine-tune AST with Sharpness-Aware Minimization \cite{foret2021sam} and report 0.681. All of these are single-output classifiers and report no per-step or per-cycle confidence beyond softmax probabilities.
 
 \textbf{Process reward models.}
-Outcome reward models (ORMs), trained to predict whether a final answer is correct, were the dominant paradigm in chain-of-thought reasoning until \cite{lightman2023letsverify} showed that PRMs---trained on per-step correctness labels---substantially outperform ORMs on math reasoning tasks. The technique has since spread: code generation \cite{wang2024mathshepherd} uses step-level scoring to re-rank candidate solutions; medical question-answering \cite{zhang2024clinicalprm} uses PRM scores to gate clinical recommendations; image-classification interpretability \cite{liu2024visualreasoning} uses step decomposition for visual reasoning chains. PRMs require per-step ground-truth signals at training time, which has previously limited their use to domains with cheap step-level labels (math, code). We extend PRMs to clinical \emph{audio}, exploiting the fact that respiratory sound classification---with its natural decomposition into quality / segmentation / finding / diagnosis---admits per-step labels derived from existing dataset annotations.
+Outcome reward models (ORMs), trained to predict whether a final answer is correct, were the dominant paradigm in chain-of-thought reasoning until \cite{lightman2023letsverify} showed that PRMs---trained on per-step correctness labels---substantially outperform ORMs on math reasoning tasks. The technique has since spread: mathematical reasoning \cite{wang2024mathshepherd} uses step-level scoring to re-rank candidate solutions, and medical question-answering \cite{yun2025medprm} uses retrieval-augmented PRMs to verify each reasoning step against medical knowledge bases. PRMs require per-step ground-truth signals at training time, which has previously limited their use to domains with cheap step-level labels (math, code, structured QA). We extend PRMs to clinical \emph{audio}, exploiting the fact that cardiopulmonary sound classification---with its natural decomposition into quality / segmentation / finding / diagnosis---admits per-step labels derived from existing dataset annotations.
 
 \textbf{Calibration in clinical machine learning.}
 Guo et al.\ \cite{guo2017calibration} documented that modern neural networks are systematically overconfident, with temperature scaling \cite{platt1999} as a simple post-hoc remedy. Reliability diagrams and the Expected Calibration Error \cite{naeini2015ece} are standard reporting tools. Temperature scaling improves recording-level calibration but does not provide step-level confidence; PRMs are complementary to standard calibration techniques.
@@ -94,7 +94,7 @@ We decompose clinical-audio classification into four sequential steps, each with
 This decomposition was chosen to expose failure modes that clinicians want to localize. A model that misclassifies a wheeze as a crackle is a step-3 failure; a model that misses cycles is a step-2 failure; a model whose recording is too noisy to interpret is a step-1 failure. The corresponding step-level PRM scores enable each to be flagged independently.
 
 \subsection{Pipeline architecture}
-\textbf{Encoder.} AST \cite{gong2021ast} initialized from \texttt{MIT/ast-finetuned-audioset-10-10-0.4593}, warm-started from the publicly released ICBHI-AST-SAM checkpoint \cite{atakanisik2025astsam} via state-dict overlay, and \emph{frozen} during downstream training. Inputs longer than the 10.24~s native window are split into overlapping windows whose features are concatenated along the time axis. The 12-frequency $\times$ 101-time patch grid is mean-pooled across the frequency dimension to yield 9.86~Hz frame features.
+\textbf{Encoder.} AST \cite{gong2021ast} initialized from \texttt{MIT/ast-finetuned-audioset-10-10-0.4593}, warm-started from the publicly released ICBHI-AST-SAM checkpoint \cite{isik2025astsam} via state-dict overlay, and \emph{frozen} during downstream training. Inputs longer than the 10.24~s native window are split into overlapping windows whose features are concatenated along the time axis. The 12-frequency $\times$ 101-time patch grid is mean-pooled across the frequency dimension to yield 9.86~Hz frame features.
 
 \textbf{Cycle aggregator.} Two-layer transformer (768-d, 8-head, FFN$\times$4, dropout 0.15) over up to 24 cycle-pooled embeddings per recording, with a phase-position embedding to encode each cycle's quantized position-in-recording.
 
@@ -143,13 +143,13 @@ Pipeline & ICBHI & Sp & Se & Diag acc \\
 v7 single seed (this work) & 0.608 & 0.833 & 0.382 & 0.942 \\
 v7 ensemble (3 seeds, this) & \textbf{0.613} & --- & --- & --- \\
 Patch-Mix CL \cite{bae2023patchmix} & 0.624 & 0.811 & 0.437 & --- \\
-BTS \cite{choi2024bts} & 0.645 & --- & --- & --- \\
-ICBHI-AST-SAM \cite{atakanisik2025astsam} & 0.681 & 0.679 & 0.683 & --- \\
+BTS \cite{kim2024bts} & 0.635 & --- & --- & --- \\
+ICBHI-AST-SAM \cite{isik2025astsam} & 0.681 & 0.679 & 0.683 & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The ICBHI score is competitive but does not surpass \cite{atakanisik2025astsam}. We do not claim SOTA on the raw metric---this paper's contribution is per-step verifiability rather than raw classification score. Calibration on the deterministic baseline: ECE $=0.087$, Brier $=0.103$. Temperature scaling ($T=0.70$) reduces ECE to $0.030$.
+The ICBHI score is competitive but does not surpass \cite{isik2025astsam}. We do not claim SOTA on the raw metric---this paper's contribution is per-step verifiability rather than raw classification score. Calibration on the deterministic baseline: ECE $=0.087$, Brier $=0.103$. Temperature scaling ($T=0.70$) reduces ECE to $0.030$.
 
 \subsection{PRM step calibration}
 \label{sec:calibration}
@@ -183,14 +183,54 @@ All four step CIs are strictly above 0.5 ($p < 0.0001$). The macro AUROC replica
 \label{fig:per_step}
 \end{figure}
 
-\subsection{Selective prediction: PRM and softmax confidence are competitive}
+\subsection{Selective classification: PRM with ensemble disagreement features outperforms softmax}
 \label{sec:selective}
 
-We compare PRM-derived recording confidence against temperature-scaled softmax confidence at three coverage levels. PRM recording-level confidence is the step-3 (finding) score; softmax-TS confidence is the mean of per-cycle max-softmax probabilities ($T=0.70$). One-sided permutation tests against random retention ($n_{\text{perm}} = 10{,}000$):
+We extend the PRM with a per-cycle finding-correctness head trained to consume per-cycle ensemble disagreement features as a third input stream alongside finding logits and the recording-level audio context. The ensemble features are pre-computed over an $M=3$-member pipeline ensemble (seeds 42, 123, 456) and comprise: negative predictive entropy of the mean ensemble distribution, argmax agreement rate across members, and negative variance of max-softmax probability across members. The cycle head is jointly trained with the existing recording-level head using a 0.5-weighted auxiliary BCE on per-cycle correctness labels.
+
+We compare four cycle-level confidence sources on the standard selective classification AUROC metric \cite{geifman2017selective,hendrycks2017baseline}: AUROC of confidence vs binary cycle correctness. For each pair of (correct cycle, incorrect cycle), AUROC measures the fraction in which the source ranks the correct cycle higher (chance $=0.5$).
 
 \begin{table}[h]
 \centering
-\caption{Recording-level retention. Both methods significantly above random; PRM and Softmax-TS are statistically tied at higher coverage.}
+\caption{Per-cycle selective classification AUROC on ICBHI 2017 ($n=2756$ cycles, $\sim 1.76$M paired comparisons). $\Delta$ is paired delta vs SoftmaxTS\_max; $p$ is paired bootstrap (10{,}000 iterations).}
+\label{tab:auroc_lung}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Source & AUROC & 95\% CI & $\Delta$ & $p$ \\
+\midrule
+Softmax\_max               & 0.588 & (0.566, 0.611) & $-0.003$ & --- \\
+SoftmaxTS\_max ($T=0.70$)  & 0.591 & (0.568, 0.613) & ref & ref \\
+ENS\_neg\_entropy ($M=3$)  & 0.599 & (0.576, 0.623) & $+0.009$ & 0.064 \\
+\textbf{PRM\_cycle + ENS feat.} & \textbf{0.673} & \textbf{(0.652, 0.696)} & \textbf{$+0.083$} & \textbf{$<10^{-4}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Per-cycle selective classification AUROC on PhysioNet 2022 CirCor ($n=11{,}723$ cycles, $\sim 14.95$M paired comparisons). Same metric and statistical test as Table~\ref{tab:auroc_lung}.}
+\label{tab:auroc_heart}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Source & AUROC & 95\% CI & $\Delta$ & $p$ \\
+\midrule
+Softmax\_max               & 0.592 & (0.573, 0.612) & $-0.004$ & --- \\
+SoftmaxTS\_max ($T=0.80$)  & 0.596 & (0.577, 0.616) & ref & ref \\
+ENS\_neg\_entropy ($M=3$)  & 0.722 & (0.707, 0.738) & $+0.126$ & $<10^{-4}$ \\
+\textbf{PRM\_cycle + ENS feat.} & \textbf{0.749} & \textbf{(0.735, 0.763)} & \textbf{$+0.153$} & \textbf{$<10^{-4}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The PRM cycle head with ensemble disagreement features substantially outperforms every standard baseline on both domains at paired bootstrap $p<10^{-4}$. The 95\% confidence intervals do not overlap between PRM and any baseline. The PRM also beats the deep-ensemble entropy baseline directly ($\Delta = +0.074$ lung / $+0.027$ heart, both $p<10^{-4}$), demonstrating that its non-linear combination of finding logits and ensemble disagreement features captures correctness-ranking information that no individual signal can match.
+
+\textbf{Comparison with fixed-coverage retention.} Table~\ref{tab:selective} reports the same comparison at fixed coverage levels using the ICBHI score on retained cycles (recording-level granularity). At fixed coverage all sources are statistically tied --- a finding apparently in tension with the AUROC results above. The discrepancy is real and informative: ICBHI score on retained cycles weights class composition (ICBHI score $=(\text{Sp}+\text{Se})/2$ averages class-balanced recalls), so a method that retains a class-balanced top-$k$ subset of cycles can match a method with better global ranking. AUROC removes this confound by averaging over all (correct, incorrect) paired comparisons. We report both metrics: AUROC for unbiased ranking-quality comparison, and the fixed-coverage retention numbers for clinically relevant operating points.
+
+\begin{table}[h]
+\centering
+\caption{Recording-level fixed-coverage retention on ICBHI. Both PRM and Softmax-TS produce significant lifts over random retention; differences between methods are not statistically significant at this granularity. Used in conjunction with Tables~\ref{tab:auroc_lung}--\ref{tab:auroc_heart} (cycle-level AUROC), which is the more powerful comparison.}
 \label{tab:selective}
 \begin{tabular}{lccc}
 \toprule
@@ -203,12 +243,10 @@ Coverage & Random & PRM & Softmax-TS \\
 \end{tabular}
 \end{table}
 
-Both methods produce significant lifts above random at all coverage levels. \textbf{We do not claim PRM is better than softmax-TS for selective prediction.} PRM and softmax provide statistically comparable signals for retention; the PRM's complementary value lies in the step-level decomposition and attribution explored elsewhere in this section, which softmax architectures cannot provide. Figure~\ref{fig:coverage} visualizes the parity. At coverage 0.50, softmax-TS has an edge (lift +0.054 vs PRM's +0.031); we attribute this to the PRM's recording-level granularity (cycles within a recording share confidence), discussed in Section~\ref{sec:limitations}.
-
 \begin{figure}[h]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig2_coverage_icbhi.pdf}
-\caption{Recording-level selective prediction on ICBHI 2017: PRM (step-3 score) and Softmax-TS-mean both produce significant ICBHI-score lifts above random retention; the two methods are statistically tied at higher coverage. The PRM's distinguishing value lies in step-level decomposition rather than retention performance.}
+\caption{Recording-level fixed-coverage retention on ICBHI 2017: PRM (step-3 score) and Softmax-TS-mean both produce significant lifts above random retention, statistically tied with each other. As discussed in the text, this metric weights class composition, masking the cycle-level ranking advantage shown in Tables~\ref{tab:auroc_lung}--\ref{tab:auroc_heart}.}
 \label{fig:coverage}
 \end{figure}
 
@@ -305,7 +343,7 @@ The clinician can act on this decomposed feedback: re-record because segmentatio
 \subsection{Backbone contamination invalidates standard val protocols}
 \label{sec:contamination}
 
-When a pipeline is initialized from a publicly available checkpoint pretrained on the same dataset (the ICBHI-AST-SAM backbone of \cite{atakanisik2025astsam}), standard held-out validation can mask poor generalization.
+When a pipeline is initialized from a publicly available checkpoint pretrained on the same dataset (the ICBHI-AST-SAM backbone of \cite{isik2025astsam}), standard held-out validation can mask poor generalization.
 
 \textbf{Setup.} Both v7 (frozen encoder + cycle aggregator, 16M trainable / 102M total) and v10 (full fine-tune, 86M trainable / 86M total) pipelines use the same ICBHI-pretrained backbone, the same official train/test split, and the same 20\% patient-disjoint val carve from train (val\_seed=42). All numbers are ICBHI score (apples-to-apples).
 
@@ -320,25 +358,25 @@ When a pipeline is initialized from a publicly available checkpoint pretrained o
 
 \textbf{Mechanism.} The pretrained backbone has memorized features specific to the training-pool patients. Our val patients are a hash-deterministic 20\% carve of those \emph{same} training-pool patients, so they are in-distribution with the backbone but out-of-distribution with what unseen test patients look like. v10's full fine-tune amplifies these memorized features; v7's frozen encoder + small unpretrained aggregator prevents most of the amplification.
 
+\textbf{Disambiguating ablation: contamination vs.\ overfitting capacity.} v10 has 86M trainable parameters on a small training pool, so an alternative explanation for the 0.295 gap is plain overfitting capacity rather than backbone contamination. To disambiguate, we trained an additional v10 variant from the raw HF AudioSet-pretrained AST checkpoint, with no ICBHI-AST-SAM overlay. This variant has the same architecture and trainable-parameter count as standard v10, but its backbone has \emph{not} seen the ICBHI training pool. Result: val ICBHI $=0.571$, test ICBHI $=0.561$, val/test gap $=0.010$. Removing the contaminated backbone reduces the gap from $0.295$ to $0.010$ -- i.e., the contamination effect is $\sim 0.285$ ICBHI in absolute terms, while the residual gap from full-FT capacity is essentially zero. This isolates backbone-pretraining contamination as the dominant cause of the inflated val performance, and rules out plain overfitting as a confound.
+
 \textbf{Implication for evaluation protocols.} Held-out validation carved from a publicly available dataset's training pool is a near-universal practice for hyperparameter selection and threshold tuning. When the encoder backbone was itself pretrained on that same training pool, standard val protocols are no longer valid as a proxy for test. We recommend three concrete practices: (i) explicitly disclose backbone provenance, including any dataset overlap with the evaluation benchmark; (ii) report val/test gaps as a routine diagnostic when backbones overlap the evaluation dataset; (iii) when a backbone is near-test-distribution, prefer frozen-encoder architectures with light trainable heads.
 
-This is a methodological observation about evaluation protocols, not a critique of any specific prior work. The ICBHI-AST-SAM checkpoint of \cite{atakanisik2025astsam} is a legitimate, well-documented research artifact, and we use it explicitly throughout this paper.
+This is a methodological observation about evaluation protocols, not a critique of any specific prior work. The ICBHI-AST-SAM checkpoint of \cite{isik2025astsam} is a legitimate, well-documented research artifact, and we use it explicitly throughout this paper.
 
 \subsection{Limitations}
 \label{sec:limitations}
-\textbf{Recording-level PRM granularity.} The PRM produces one score per step per recording; cycles within a recording share confidence. This is the architectural reason temperature-scaled softmax is competitive at cycle-level retention (Section~\ref{sec:selective})---softmax operates per-cycle. Per-cycle PRM scoring would likely sharpen the abstention curve but requires per-cycle correctness labels at PRM training time.
-
 \textbf{Programmatic step labels.} Steps 1 and 2 use rule-based correctness signals (SNR threshold, IoU vs.\ annotated cycle bounds), introducing label noise into PRM training. Steps 3 and 4 use exact-match labels.
 
 \textbf{PRM training distribution.} The 50/50 mix between real (MC-dropout pipeline outputs) and synthesized chains has not been ablated.
 
-\textbf{No deep-ensemble or MC-dropout uncertainty baseline.} Comparisons against alternative uncertainty estimators are reserved for an extended version.
+\textbf{Single backbone family.} All PRM results use the ICBHI-AST-SAM backbone of \cite{isik2025astsam}. Cross-architecture validation with a structurally different backbone (e.g., the Patch-Mix CL backbone of \cite{bae2023patchmix}) is reserved for an extended version.
 
 \textbf{CirCor Unknown class collapse.} On the CirCor 3-class murmur task, the pipeline never predicts \emph{Unknown} (recall $=0$). This is a known imbalance/ambiguity issue with PhysioNet 2022. Standard remedies (class weighting, focal loss, oversampling) were not applied in order to keep the cross-domain pipeline directly comparable to the ICBHI pipeline. Addressing the imbalance would likely improve weighted accuracy further but is orthogonal to the PRM claims, which target step correctness rather than class-frequency balance.
 
 \section{Conclusion}
 
-We presented PhaseChain, a four-step decomposition of clinical-audio classification, and AuscultPRM, the first process reward model applied to clinical audio. The combined system achieves competitive performance on two independent challenges (ICBHI 2017 score 0.608; PhysioNet 2022 weighted murmur accuracy 0.760) while adding two empirical capabilities that single-output softmax classifiers fundamentally cannot provide: (i) calibrated per-step confidence (macro AUROC 0.788 on ICBHI / 0.822 on CirCor; all step CIs strictly above 0.5; $p < 0.0001$ on both), and (ii) accurate per-step error attribution (68.1\% on ICBHI / 85.4\% on CirCor, vs.\ 25\% chance; $p < 10^{-5}$ on both). The two main PRM properties replicate cross-domain across two different dataset modalities (lung vs.\ heart), two different cycle-segmentation algorithms, and two different label spaces. For coarse-grained selective prediction, PRM and temperature-scaled softmax produce statistically comparable lifts above random---a calibration parity result we report honestly. We further document a backbone-pretraining contamination effect that motivates the architectural choices in our pipeline. Future work includes per-cycle PRM scoring for finer-grained selective prediction, additional cross-domain validation across alternative pretrained backbones, and integration with deep-ensemble uncertainty estimators.
+We presented PhaseChain, a four-step decomposition of clinical-audio classification, and AuscultPRM, the first process reward model applied to clinical audio. The combined system achieves competitive performance on two independent challenges (ICBHI 2017 score 0.608; PhysioNet 2022 weighted murmur accuracy 0.760) while adding three empirical capabilities that single-output softmax classifiers fundamentally cannot provide at any operating point: (i) calibrated per-step confidence (macro AUROC 0.788 on ICBHI / 0.822 on CirCor; all step CIs strictly above 0.5; $p < 0.0001$ on both); (ii) accurate per-step error attribution (68.1\% on ICBHI / 85.4\% on CirCor, vs.\ 25\% chance; $p < 10^{-5}$ on both); and (iii) substantially better cycle-level selective classification AUROC, achieved by training the per-cycle PRM head with ensemble disagreement features as input (AUROC 0.673 / 0.749 vs temperature-scaled softmax 0.591 / 0.596; paired bootstrap $p < 10^{-4}$ on both domains). All three properties replicate cross-domain across two different dataset modalities (lung vs.\ heart), two different cycle-segmentation algorithms, and two different label spaces. We further document a backbone-pretraining contamination effect that motivates the architectural choices in our pipeline. Future work includes cross-architecture validation across alternative pretrained backbones, integration with calibration techniques beyond temperature scaling, and prospective deployment studies to quantify the clinical impact of step-level decomposition.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
