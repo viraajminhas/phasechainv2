@@ -13,6 +13,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'tests'))
+from layout import locate as _loc  # noqa: E402
 import part13_gate as GATE      # noqa: E402
 import score_part13 as SC       # noqa: E402
 from test_part10 import local_imports   # noqa: E402
@@ -28,15 +29,15 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     missing = sorted(seen - set(GATE.HASHED))
     assert not missing, 'not hashed: %s' % missing
-    assert all(os.path.exists(os.path.join(HERE, f)) for f in GATE.HASHED)
+    assert all(os.path.exists(_loc(HERE, f)) for f in GATE.HASHED)
 
 
 def test_target_taggers_seeded_as_part10():
     def calls(path, fn):
-        tree = ast.parse(open(os.path.join(HERE, path), encoding='utf-8').read())
+        tree = ast.parse(open(_loc(HERE, path), encoding='utf-8').read())
         f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn)
         out = {}
         for n in ast.walk(f):
@@ -79,7 +80,7 @@ def test_weak_keep_fixed():
     import hashlib
     rid, u = '101_1b1_Al_sc_Meditron', 3
     k = int(hashlib.md5(('part13weak_%s_%d' % (rid, u)).encode()).hexdigest(), 16) % 100 < 10
-    src = open(os.path.join(HERE, 'run_mca.py'), encoding='utf-8').read()
+    src = open(_loc(HERE, 'run_mca.py'), encoding='utf-8').read()
     assert "'part13weak_%s_%d' % (rid, u)" in src and 'WEAK_KEEP = 10' in src and isinstance(k, bool)
 
 
@@ -141,7 +142,7 @@ def test_margin_side():
 
 
 def run(d, const, out, env):
-    return subprocess.run([sys.executable, os.path.join(HERE, 'score_part13.py'), d, const, out], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, _loc(HERE, 'score_part13.py'), d, const, out], capture_output=True, text=True, env=env)
 
 
 def setup(d, seeds):
@@ -201,7 +202,7 @@ def test_sequence_in_process():
         for name, (i, j) in (('abn_src', (0, 0)), ('abn_lab', (0, 5)), ('abn_seg', (6, 0)), ('abn_both', (6, 5))):
             S['readings'][name] = SC.T_stat(SC.rows_abn(Z, i, j), 100, np.random.default_rng(4))
         p = os.path.join(d, 's.json'); json.dump(S, open(p, 'w'), default=float)
-        t = subprocess.run([sys.executable, os.path.join(HERE, 'make_part13_tables.py'), p, os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')],
+        t = subprocess.run([sys.executable, _loc(HERE, 'make_part13_tables.py'), p, os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')],
                            capture_output=True, text=True)
         assert t.returncode == 0, t.stderr
         assert len(json.load(open(os.path.join(d, 'sc.json')))['hypotheses']) == len(SC.TESTS)

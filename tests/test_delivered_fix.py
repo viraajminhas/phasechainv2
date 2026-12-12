@@ -7,6 +7,7 @@ import types
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from layout import locate as _loc  # noqa: E402
 from pv3 import repair as R   # noqa: E402
 
 

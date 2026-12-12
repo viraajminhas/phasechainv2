@@ -1,6 +1,0 @@
-@echo off
-cd /d C:\Projects\PhaseChainV3
-set PY=python
-%PY% -u run_ladder.py sprsound audioset 42 > dev_spr_ladder.log 2>&1
-%PY% -u run_ladder.py circor audioset 42 > dev_circor_ladder.log 2>&1
-echo GEOM_DONE > geom.done

@@ -14,6 +14,7 @@ import torch
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
+from layout import locate as _loc  # noqa: E402
 from pv3.data import FPS, IGN, IOU_TAU, boundary_iou      # noqa: E402
 from pv3 import method as M                             # noqa: E402
 from pv3 import repair as R                             # noqa: E402

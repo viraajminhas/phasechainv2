@@ -12,6 +12,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'tests'))
+from layout import locate as _loc  # noqa: E402
 import part14_gate as GATE      # noqa: E402
 import score_part14 as SC       # noqa: E402
 from test_part10 import local_imports   # noqa: E402
@@ -25,14 +26,14 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     assert not sorted(seen - set(GATE.HASHED)), sorted(seen - set(GATE.HASHED))
-    assert all(os.path.exists(os.path.join(HERE, f)) for f in GATE.HASHED)
+    assert all(os.path.exists(_loc(HERE, f)) for f in GATE.HASHED)
 
 
 def test_crossfit_two_is_part10_code():
     def body(path, fn):
-        tree = ast.parse(open(os.path.join(HERE, path), encoding='utf-8').read())
+        tree = ast.parse(open(_loc(HERE, path), encoding='utf-8').read())
         f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn)
         loop = next(n for n in f.body if isinstance(n, ast.For))
         return ast.unparse(loop.body[0]) + ast.unparse(ast.Module(body=loop.body[1:], type_ignores=[]))
@@ -69,7 +70,7 @@ def test_contrasts():
 
 
 def run(d, const, out, env):
-    return subprocess.run([sys.executable, os.path.join(HERE, 'score_part14.py'), d, const, out], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, _loc(HERE, 'score_part14.py'), d, const, out], capture_output=True, text=True, env=env)
 
 
 def test_gate_refusals_marker_tables():
@@ -96,7 +97,7 @@ def test_gate_refusals_marker_tables():
         assert S['tests']['H1']['passed'] and S['tests']['H2']['passed'], S['tests']
         assert len(json.loads(open(os.path.join(d, 'cf', 'SCORED.marker')).read().splitlines()[-1])['manifest']) == 20
         r2 = run(d, const, out, env); assert r2.returncode != 0 and 'already scored' in r2.stdout + r2.stderr
-        t = subprocess.run([sys.executable, os.path.join(HERE, 'make_part14_tables.py'), os.path.join(out, 'part14_summary.json'),
+        t = subprocess.run([sys.executable, _loc(HERE, 'make_part14_tables.py'), os.path.join(out, 'part14_summary.json'),
                             os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')], capture_output=True, text=True)
         assert t.returncode == 0, t.stderr
         assert '\\PfHOneStatus' in open(os.path.join(d, 'n.tex')).read()

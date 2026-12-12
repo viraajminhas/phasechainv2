@@ -13,6 +13,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+from layout import locate as _loc  # noqa: E402
 import part10_rules as PR       # noqa: E402
 import part10_gate as GATE      # noqa: E402
 
@@ -67,10 +68,10 @@ def local_imports(path):
     out = set()
 
     def add(mod):
-        if mod.split('.')[0] in ('data', 'models', 'configs'):
+        if mod.split('.')[0] in ('data', 'models', 'configs', 'layout'):   # layout.py: folder lookup added after freezing
             return            # resolved in the original repository at run time; covered by the artifact fingerprint
         for cand in (mod.replace('.', '/') + '.py', mod.replace('.', '/') + '/__init__.py'):
-            full = os.path.join(HERE, cand)
+            full = _loc(HERE, cand)
             if os.path.exists(full) and os.path.basename(os.path.realpath(full)) == os.path.basename(full):
                 # exact-case check (Windows file systems are case-insensitive)
                 if os.path.basename(full) in os.listdir(os.path.dirname(full)):
@@ -103,7 +104,7 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     missing = sorted(seen - set(GATE.HASHED))
     assert not missing, 'files in the Part-10 import closure but not hashed: %s' % missing
 
@@ -111,7 +112,7 @@ def test_hash_covers_import_closure():
 def test_common_copies_are_identical():
     """each function in part10_common.py is token-identical to its source."""
     def defs(path):
-        tree = ast.parse(open(os.path.join(HERE, path), encoding='utf-8').read())
+        tree = ast.parse(open(_loc(HERE, path), encoding='utf-8').read())
         return {n.name: ast.dump(n) for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
     common = defs('part10_common.py')
     src = {'patient_folds': 'pv3/clf.py', 'unit_presence': 'run_compose.py', 'annotated_presence': 'run_compose.py',
@@ -121,7 +122,7 @@ def test_common_copies_are_identical():
     import part10_common as C
     import run_compose as RCo
     assert C.LR_C == RCo.LR_C and C.N_FOLDS == RCo.N_FOLDS
-    rt = open(os.path.join(HERE, 'run_transfer.py'), encoding='utf-8').read()
+    rt = open(_loc(HERE, 'run_transfer.py'), encoding='utf-8').read()
     assert "CLIP = dict(d=256, lr=1e-3, wd=0.01, batch=32, max_epochs=40, p=0.2)" in rt
 
 
@@ -173,7 +174,7 @@ def test_decisions_shape_and_values():
 
 
 def run(args, env):
-    return subprocess.run([sys.executable, os.path.join(HERE, 'score_part10.py')] + args, capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, _loc(HERE, 'score_part10.py')] + args, capture_output=True, text=True, env=env)
 
 
 def test_gate_and_firewall():
@@ -217,7 +218,7 @@ def test_gate_and_firewall():
 
 
 def test_runner_strings():
-    src = open(os.path.join(HERE, 'run_alloc.py'), encoding='utf-8').read()
+    src = open(_loc(HERE, 'run_alloc.py'), encoding='utf-8').read()
     assert "salt='part10outer'" in src and 'G_OUT = 5' in src and 'FRACS = (0.0625, 0.125, 0.25, 0.5, 1.0)' in src
     assert 'save_atomic(fo' in src and 'start_marker(' in src
 

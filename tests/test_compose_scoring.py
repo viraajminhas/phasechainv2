@@ -10,6 +10,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+from layout import locate as _loc  # noqa: E402
 import make_compose_tables as MC   # noqa: E402
 
 SEEDS = [42, 123, 456, 789, 1234]
@@ -33,7 +34,7 @@ def fake(root, sub, rng):
 
 
 def run(args, env):
-    return subprocess.run([sys.executable, os.path.join(HERE, 'make_compose_tables.py')] + args, env=env,
+    return subprocess.run([sys.executable, _loc(HERE, 'make_compose_tables.py')] + args, env=env,
                           capture_output=True, text=True)
 
 

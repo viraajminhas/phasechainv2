@@ -12,6 +12,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'tests'))
+from layout import locate as _loc  # noqa: E402
 import part11_gate as GATE      # noqa: E402
 import score_part11 as SC       # noqa: E402
 from test_part10 import local_imports   # noqa: E402
@@ -27,17 +28,17 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     missing = sorted(seen - set(GATE.HASHED))
     assert not missing, 'not hashed: %s' % missing
-    assert all(os.path.exists(os.path.join(HERE, f)) for f in GATE.HASHED)
+    assert all(os.path.exists(_loc(HERE, f)) for f in GATE.HASHED)
 
 
 def test_segmenters_seeded_as_part10():
     """run_misled.run_one calls patient_folds, nested_subsets (segmenter subsets) and crossfit_models with the same
     arguments as run_alloc.train_grid builds Part 10's segmenters (salt = 10000 g)."""
     def calls(path, fn):
-        tree = ast.parse(open(os.path.join(HERE, path), encoding='utf-8').read())
+        tree = ast.parse(open(_loc(HERE, path), encoding='utf-8').read())
         f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn)
         out = {}
         for n in ast.walk(f):
@@ -50,7 +51,7 @@ def test_segmenters_seeded_as_part10():
     assert a['patient_folds'] == b['patient_folds']
     assert a['nested_subsets'][0] == b['nested_subsets'][0]
     assert a['crossfit_models'][0].replace('10000 * g + 10', 'salt + 10') == b['crossfit_models'][0]
-    src = open(os.path.join(HERE, 'run_alloc.py'), encoding='utf-8').read()
+    src = open(_loc(HERE, 'run_alloc.py'), encoding='utf-8').read()
     assert 'salt = 10000 * g\n' in src
 
 
@@ -91,7 +92,7 @@ def test_contrast_algebra():
 
 
 def run(d, const, out, env):
-    return subprocess.run([sys.executable, os.path.join(HERE, 'score_part11.py'), d, const, out], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, _loc(HERE, 'score_part11.py'), d, const, out], capture_output=True, text=True, env=env)
 
 
 def setup(d, seeds):
@@ -146,7 +147,7 @@ def test_gate_refusals_marker_manifest_tables():
         os.remove(os.path.join(d, 'cf', 'part11_summary.json'))                           # a crash before the summary
         r4 = run(d, const, out, dict(env, PV3_CRASHFIX='1')); assert r4.returncode == 0, r4.stderr
         assert len(open(mk).read().strip().splitlines()) == 2                              # both reads are logged
-        t = subprocess.run([sys.executable, os.path.join(HERE, 'make_part11_tables.py'), os.path.join(out, 'part11_summary.json'),
+        t = subprocess.run([sys.executable, _loc(HERE, 'make_part11_tables.py'), os.path.join(out, 'part11_summary.json'),
                             os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')], capture_output=True, text=True)
         assert t.returncode == 0, t.stderr
         hy = json.load(open(os.path.join(d, 'sc.json')))['hypotheses']

@@ -10,6 +10,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'tests'))
+from layout import locate as _loc  # noqa: E402
 import part15_gate as GATE      # noqa: E402
 import score_part15 as SC       # noqa: E402
 from test_part10 import local_imports   # noqa: E402
@@ -23,7 +24,7 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     assert not sorted(seen - set(GATE.HASHED)), sorted(seen - set(GATE.HASHED))
 
 
@@ -82,13 +83,13 @@ def test_scorer_and_sequence():
                 for g in range(5):
                     for part in ('out', 'dev'):
                         np.savez_compressed(os.path.join(d, 'cf', 'ecg15_%s_s%d_g%d_%s.npz' % (dd, s, g, part)), **synth(100 * s + g + (7 if part == 'dev' else 0), h))
-        r = subprocess.run([sys.executable, os.path.join(HERE, 'score_part15.py'), d, const, os.path.join(d, 'out')], capture_output=True, text=True, env=env)
+        r = subprocess.run([sys.executable, _loc(HERE, 'score_part15.py'), d, const, os.path.join(d, 'out')], capture_output=True, text=True, env=env)
         assert r.returncode == 0, r.stderr
         S = json.load(open(os.path.join(d, 'out', 'part15_summary.json')))
         assert S['tests']['QL']['passed'] and S['tests']['E1']['passed'], S['tests']
-        r2 = subprocess.run([sys.executable, os.path.join(HERE, 'score_part15.py'), d, const, os.path.join(d, 'out')], capture_output=True, text=True, env=env)
+        r2 = subprocess.run([sys.executable, _loc(HERE, 'score_part15.py'), d, const, os.path.join(d, 'out')], capture_output=True, text=True, env=env)
         assert r2.returncode != 0 and 'already scored' in r2.stdout + r2.stderr
-        t = subprocess.run([sys.executable, os.path.join(HERE, 'make_part15_tables.py'), os.path.join(d, 'out', 'part15_summary.json'),
+        t = subprocess.run([sys.executable, _loc(HERE, 'make_part15_tables.py'), os.path.join(d, 'out', 'part15_summary.json'),
                             os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')], capture_output=True, text=True)
         assert t.returncode == 0, t.stderr
     Z = {(dd, s, g): (synth(10 * s + g, 'x', 'null'), synth(10 * s + g + 5, 'x', 'null')) for dd in SC.DIRS for s in (1, 2) for g in range(5)}

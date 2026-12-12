@@ -16,19 +16,25 @@ A clinical pipeline's downstream model (the consumer) is usually trained on anno
 | `docs/PREREGISTRATION.md` | The frozen pre-registration of every part, with code hashes, constants hashes, timestamps, rehearsal results, honest outcome statements written in advance, disclosures, and the log of each single read |
 | `docs/prereg_part*.txt` | The frozen text of Parts 3, 4 and 6 to 23 |
 | `artifacts/part*/` | The scored summary of each part (`part*_summary.json`), its scorecard and its `SCORED.marker` |
-| `artifacts/final/` | The summaries of the early parts, which `make_scorecard.py` combines with the later scorecards into the paper's totals |
-| `run_*.py`, `score_part*.py`, `part*_gate.py`, `make_part*_rehearsal.py`, `freeze_part*.py`, `make_part*_tables.py` | Runner, scorer, freeze gate, rehearsal and table scripts of each part |
-| `make_fig_*.py`, `fig_style.py` | Figure scripts (the figures are drawn from the scored summaries; no new computation) |
+| `artifacts/final/` | The summaries of the early parts, which `scoring/make_scorecard.py` combines with the later scorecards into the paper's totals |
+| `experiments/` | The runner of each part (`run_*.py`), the data builders, probes and shared helpers |
+| `protocol/` | The pre-registration machinery: freeze scripts (`freeze_part*.py`), gates (`part*_gate.py`) and rehearsals (`make_part*_rehearsal.py`) |
+| `scoring/` | The scorer of each part (`score_part*.py`), run once, and `make_scorecard.py` |
+| `paper_build/` | Figure, table and number-macro scripts (`make_*.py`, `fig_style.py`), drawn from the scored summaries with no new computation |
+| `scripts/` | The batch and shell runners used on the GPU machine |
 | `pv3/`, `ecg/` | Lung-sound loaders, classifiers, verifiers and the chain; ECG preparation and models |
 | `tests/` | CPU unit tests on synthetic tensors (`python -m pytest tests/`) |
+
+Run every script from the repository root, for example `python experiments/run_p19.py`; each script adds the script folders to its import path in its first lines.
 
 ## How the pre-registration works
 
 Each experiment (a part) was frozen before its outcome data were read: hypotheses in a fixed test order, margins, constants, a sha256 code hash over the part's scripts, and a fingerprint of its input artifacts, all written into `docs/PREREGISTRATION.md` with a timestamp. The runner refuses to produce outcome files unless the gate finds that text, the hash and the constants unchanged; the scorer reads the outcome files once, writes a `SCORED.marker` with a sha256 manifest of every file it read, and refuses to run twice. Rehearsals use validation patients only. Where a hypothesis was revised after a rehearsal, the revision and the draft it replaced are in the part's disclosures.
 
-To check a part's gate against the current code, for example Part 22:
+The code hashes were computed on the original flat layout, kept as the tag `camera-ready-frozen`. To check a part's gate, for example Part 22, check out that tag first:
 
 ```
+git checkout camera-ready-frozen
 python -c "import part22_gate as G; print(G.part22_hash())"
 ```
 

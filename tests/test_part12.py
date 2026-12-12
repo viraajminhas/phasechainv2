@@ -13,6 +13,7 @@ import torch
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'tests'))
+from layout import locate as _loc  # noqa: E402
 import part12_gate as GATE      # noqa: E402
 import score_part12 as SC       # noqa: E402
 from test_part10 import local_imports   # noqa: E402
@@ -28,15 +29,15 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     missing = sorted(seen - set(GATE.HASHED))
     assert not missing, 'not hashed: %s' % missing
-    assert all(os.path.exists(os.path.join(HERE, f)) for f in GATE.HASHED)
+    assert all(os.path.exists(_loc(HERE, f)) for f in GATE.HASHED)
 
 
 def test_target_taggers_seeded_as_part10():
     def calls(path, fn):
-        tree = ast.parse(open(os.path.join(HERE, path), encoding='utf-8').read())
+        tree = ast.parse(open(_loc(HERE, path), encoding='utf-8').read())
         f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn)
         out = {}
         for n in ast.walk(f):
@@ -94,7 +95,7 @@ def test_contrasts():
 
 
 def run(d, const, out, env):
-    return subprocess.run([sys.executable, os.path.join(HERE, 'score_part12.py'), d, const, out], capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, _loc(HERE, 'score_part12.py'), d, const, out], capture_output=True, text=True, env=env)
 
 
 def setup(d, seeds):
@@ -133,7 +134,7 @@ def test_gate_refusals_marker_sequence():
         assert len(json.loads(open(os.path.join(d, 'cf', 'SCORED.marker')).read().splitlines()[-1])['manifest']) == 60
         assert 'R1' in S['readings_ext'] and 'auroc_lab' in S['readings_ext']
         r2 = run(d, const, out, env); assert r2.returncode != 0 and 'already scored' in r2.stdout + r2.stderr
-        t = subprocess.run([sys.executable, os.path.join(HERE, 'make_part12_tables.py'), os.path.join(out, 'part12_summary.json'),
+        t = subprocess.run([sys.executable, _loc(HERE, 'make_part12_tables.py'), os.path.join(out, 'part12_summary.json'),
                             os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')], capture_output=True, text=True)
         assert t.returncode == 0, t.stderr
         assert len(json.load(open(os.path.join(d, 'sc.json')))['hypotheses']) == 5

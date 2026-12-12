@@ -10,6 +10,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'tests'))
+from layout import locate as _loc  # noqa: E402
 import part16_gate as GATE      # noqa: E402
 import score_part16 as SC       # noqa: E402
 from test_part10 import local_imports   # noqa: E402
@@ -23,7 +24,7 @@ def test_hash_covers_import_closure():
         if f in seen:
             continue
         seen.add(f)
-        todo += sorted(local_imports(os.path.join(HERE, f)))
+        todo += sorted(local_imports(_loc(HERE, f)))
     assert not sorted(seen - set(GATE.HASHED)), sorted(seen - set(GATE.HASHED))
 
 
@@ -71,7 +72,7 @@ def test_scorer_gate_marker_tables():
                     np.savez_compressed(f, **zp)
                     if (t, s, g) not in made:
                         np.savez_compressed(os.path.join(ed, 'cf', 'e2e16_%s_s%d_g%d.npz' % (t, s, g)), **e2e(zp, s * 10 + g, h)); made.add((t, s, g))
-        run = lambda: subprocess.run([sys.executable, os.path.join(HERE, 'score_part16.py'), ed, p12, p13, const, os.path.join(d, 'out')],
+        run = lambda: subprocess.run([sys.executable, _loc(HERE, 'score_part16.py'), ed, p12, p13, const, os.path.join(d, 'out')],
                                      capture_output=True, text=True, env=env)
         bad = dict(np.load(os.path.join(ed, 'cf', 'e2e16_sprsound_s1_g0.npz'))); good = dict(bad)
         bad['idx'] = bad['idx'] + 1                               # rows that differ from the pipeline file's
@@ -88,7 +89,7 @@ def test_scorer_gate_marker_tables():
         S = json.load(open(os.path.join(d, 'out', 'part16_summary.json')))
         assert S['tests']['W3']['passed'], S['tests']
         r2 = run(); assert r2.returncode != 0 and 'already scored' in r2.stdout + r2.stderr
-        t = subprocess.run([sys.executable, os.path.join(HERE, 'make_part16_tables.py'), os.path.join(d, 'out', 'part16_summary.json'),
+        t = subprocess.run([sys.executable, _loc(HERE, 'make_part16_tables.py'), os.path.join(d, 'out', 'part16_summary.json'),
                             os.path.join(d, 'n.tex'), os.path.join(d, 'sc.json')], capture_output=True, text=True)
         assert t.returncode == 0, t.stderr
 
