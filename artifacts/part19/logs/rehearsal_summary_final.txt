@@ -1,0 +1,146 @@
+V0 (tolerance 0.10): +0.0670 [+0.0490, +0.0787] p 0.0002  per population icbhi +0.080 hflung +0.076 sprsound +0.026 mitdb +0.070 svdb +0.084
+V1 (tolerance 0.50): +0.8496 [+0.7876, +0.9882] p 0.0002  per population icbhi +0.901 hflung +0.572 sprsound +0.962 mitdb +0.790 svdb +1.023
+V4 (tolerance 0.25): +0.1108 [+0.0594, +0.1233] p 0.0002  per population icbhi +0.106 hflung +0.091 sprsound +0.112 mitdb +0.162 svdb +0.083
+V2 (tolerance 0.10): -0.0635 [-0.0804, -0.0464] p 1.0000  per population icbhi -0.068 hflung -0.041 sprsound -0.092 mitdb -0.063 svdb -0.054
+V3 (tolerance 0.10): -0.0445 [-0.0722, -0.0221] p 1.0000  per population icbhi -0.075 hflung +0.013 sprsound -0.105 mitdb -0.003 svdb -0.053
+==== log-loss (the paper consumer)
+  r_own   0.15: +0.228 [+0.207, +0.250] | 0.30: +0.474 [+0.439, +0.503] | 0.50: +0.820 [+0.797, +0.838] | 0.70: +1.021 [+0.996, +1.045] | 0.85: +1.169 [+1.124, +1.278]
+      lambda 0.15 per population icbhi +0.226 hflung +0.211 sprsound +0.262 mitdb +0.253 svdb +0.187
+      lambda 0.30 per population icbhi +0.470 hflung +0.437 sprsound +0.532 mitdb +0.460 svdb +0.472
+      lambda 0.50 per population icbhi +0.836 hflung +0.802 sprsound +0.849 mitdb +0.754 svdb +0.858
+      lambda 0.70 per population icbhi +1.026 hflung +0.958 sprsound +1.096 mitdb +0.993 svdb +1.031
+      lambda 0.85 per population icbhi +1.209 hflung +0.909 sprsound +1.297 mitdb +1.146 svdb +1.281
+  r_perf  0.15: +0.291 [+0.269, +0.315] | 0.30: +0.450 [+0.411, +0.497] | 0.50: +0.625 [+0.586, +0.674] | 0.70: +0.653 [+0.610, +0.706] | 0.85: +0.559 [+0.504, +0.593]
+      lambda 0.15 per population icbhi +0.322 hflung +0.247 sprsound +0.358 mitdb +0.238 svdb +0.292
+      lambda 0.30 per population icbhi +0.493 hflung +0.371 sprsound +0.531 mitdb +0.396 svdb +0.460
+      lambda 0.50 per population icbhi +0.674 hflung +0.479 sprsound +0.652 mitdb +0.652 svdb +0.668
+      lambda 0.70 per population icbhi +0.772 hflung +0.511 sprsound +0.613 mitdb +0.776 svdb +0.591
+      lambda 0.85 per population icbhi +0.583 hflung +0.552 sprsound +0.591 mitdb +0.680 svdb +0.387
+  gm      0.15: +0.890 [+0.830, +0.959] | 0.30: +1.031 [+0.960, +1.100] | 0.50: +1.152 [+1.099, +1.203] | 0.70: +1.262 [+1.204, +1.320] | 0.85: +1.465 [+1.397, +1.627]
+      lambda 0.15 per population icbhi +0.838 hflung +0.925 sprsound +0.855 mitdb +1.031 svdb +0.800
+      lambda 0.30 per population icbhi +0.977 hflung +1.086 sprsound +1.000 mitdb +1.077 svdb +1.013
+      lambda 0.50 per population icbhi +1.113 hflung +1.295 sprsound +1.141 mitdb +1.076 svdb +1.133
+      lambda 0.70 per population icbhi +1.153 hflung +1.369 sprsound +1.337 mitdb +1.131 svdb +1.320
+      lambda 0.85 per population icbhi +1.440 hflung +1.284 sprsound +1.482 mitdb +1.298 svdb +1.820
+  dstar   0.15: +0.964 [+0.902, +1.025] | 0.30: +0.680 [+0.635, +0.726] | 0.50: +0.366 [+0.337, +0.395] | 0.70: +0.114 [+0.100, +0.127] | 0.85: +0.031 [+0.023, +0.038]
+      lambda 0.15 per population icbhi +1.166 hflung +0.968 sprsound +0.782 mitdb +0.758 svdb +1.146
+      lambda 0.30 per population icbhi +0.823 hflung +0.692 sprsound +0.476 mitdb +0.538 svdb +0.873
+      lambda 0.50 per population icbhi +0.450 hflung +0.406 sprsound +0.193 mitdb +0.318 svdb +0.461
+      lambda 0.70 per population icbhi +0.139 hflung +0.160 sprsound +0.050 mitdb +0.110 svdb +0.111
+      lambda 0.85 per population icbhi +0.035 hflung +0.059 sprsound +0.015 mitdb +0.029 svdb +0.016
+  own     0.15: +0.216 [+0.193, +0.239] | 0.30: +0.320 [+0.284, +0.355] | 0.50: +0.300 [+0.273, +0.328] | 0.70: +0.115 [+0.102, +0.127] | 0.85: +0.034 [+0.028, +0.041]
+      lambda 0.15 per population icbhi +0.264 hflung +0.205 sprsound +0.205 mitdb +0.192 svdb +0.214
+      lambda 0.30 per population icbhi +0.387 hflung +0.303 sprsound +0.253 mitdb +0.247 svdb +0.412
+      lambda 0.50 per population icbhi +0.376 hflung +0.326 sprsound +0.164 mitdb +0.240 svdb +0.395
+      lambda 0.70 per population icbhi +0.142 hflung +0.153 sprsound +0.055 mitdb +0.109 svdb +0.114
+      lambda 0.85 per population icbhi +0.042 hflung +0.054 sprsound +0.019 mitdb +0.033 svdb +0.021
+  perf    0.15: +3.369 [+3.199, +3.536] | 0.30: +1.537 [+1.402, +1.646] | 0.50: +0.598 [+0.541, +0.650] | 0.70: +0.181 [+0.159, +0.199] | 0.85: +0.055 [+0.046, +0.066]
+      lambda 0.15 per population icbhi +3.623 hflung +3.922 sprsound +2.182 mitdb +3.187 svdb +3.929
+      lambda 0.30 per population icbhi +1.670 hflung +1.866 sprsound +0.896 mitdb +1.357 svdb +1.898
+      lambda 0.50 per population icbhi +0.667 hflung +0.849 sprsound +0.296 mitdb +0.488 svdb +0.690
+      lambda 0.70 per population icbhi +0.180 hflung +0.313 sprsound +0.082 mitdb +0.142 svdb +0.187
+      lambda 0.85 per population icbhi +0.060 hflung +0.107 sprsound +0.025 mitdb +0.042 svdb +0.042
+  slope_own  +1.3496 [+1.2876, +1.4882]  per population icbhi +1.401 hflung +1.072 sprsound +1.462 mitdb +1.290 svdb +1.523
+  icpt_own   +0.0674 [+0.0151, +0.0960]  per population icbhi +0.053 hflung +0.128 sprsound +0.076 mitdb +0.076 svdb +0.004
+  slope_perf +0.4125 [+0.3337, +0.4645]  per population icbhi +0.453 hflung +0.414 sprsound +0.301 mitdb +0.711 svdb +0.184
+  icpt_perf  +0.3093 [+0.2734, +0.3573]  per population icbhi +0.342 hflung +0.225 sprsound +0.399 mitdb +0.193 svdb +0.388
+  err_own    +0.1635 [+0.1464, +0.1804]  per population icbhi +0.168 hflung +0.141 sprsound +0.192 mitdb +0.163 svdb +0.154
+  err_perf   +0.1445 [+0.1221, +0.1722]  per population icbhi +0.175 hflung +0.087 sprsound +0.205 mitdb +0.103 svdb +0.153
+  err_gm     +0.1123 [+0.0999, +0.1638]  per population icbhi +0.117 hflung +0.132 sprsound +0.111 mitdb +0.061 svdb +0.140
+  viol       +0.2800 [+0.2800, +0.4000]  per population icbhi +0.400 hflung +0.000 sprsound +0.400 mitdb +0.200 svdb +0.400
+==== least squares
+  r_own   0.15: +0.149 [+0.134, +0.167] | 0.30: +0.272 [+0.245, +0.298] | 0.50: +0.465 [+0.438, +0.495] | 0.70: +0.673 [+0.647, +0.700] | 0.85: +0.824 [+0.802, +0.846]
+      lambda 0.15 per population icbhi +0.173 hflung +0.148 sprsound +0.114 mitdb +0.182 svdb +0.129
+      lambda 0.30 per population icbhi +0.288 hflung +0.260 sprsound +0.214 mitdb +0.324 svdb +0.272
+      lambda 0.50 per population icbhi +0.463 hflung +0.462 sprsound +0.384 mitdb +0.540 svdb +0.476
+      lambda 0.70 per population icbhi +0.703 hflung +0.654 sprsound +0.589 mitdb +0.730 svdb +0.687
+      lambda 0.85 per population icbhi +0.825 hflung +0.807 sprsound +0.764 mitdb +0.885 svdb +0.839
+  r_perf  0.15: +0.160 [+0.146, +0.173] | 0.30: +0.314 [+0.289, +0.337] | 0.50: +0.537 [+0.504, +0.569] | 0.70: +0.719 [+0.686, +0.751] | 0.85: +0.869 [+0.839, +0.902]
+      lambda 0.15 per population icbhi +0.158 hflung +0.160 sprsound +0.197 mitdb +0.128 svdb +0.156
+      lambda 0.30 per population icbhi +0.317 hflung +0.313 sprsound +0.368 mitdb +0.261 svdb +0.310
+      lambda 0.50 per population icbhi +0.553 hflung +0.531 sprsound +0.612 mitdb +0.465 svdb +0.524
+      lambda 0.70 per population icbhi +0.706 hflung +0.736 sprsound +0.781 mitdb +0.673 svdb +0.698
+      lambda 0.85 per population icbhi +0.812 hflung +0.896 sprsound +0.933 mitdb +0.844 svdb +0.859
+  gm      0.15: +0.973 [+0.904, +1.059] | 0.30: +0.936 [+0.872, +1.008] | 0.50: +0.934 [+0.892, +0.987] | 0.70: +0.968 [+0.935, +1.008] | 0.85: +0.975 [+0.947, +1.002]
+      lambda 0.15 per population icbhi +1.046 hflung +0.963 sprsound +0.759 mitdb +1.189 svdb +0.908
+      lambda 0.30 per population icbhi +0.954 hflung +0.912 sprsound +0.761 mitdb +1.114 svdb +0.937
+      lambda 0.50 per population icbhi +0.915 hflung +0.933 sprsound +0.792 mitdb +1.078 svdb +0.953
+      lambda 0.70 per population icbhi +0.997 hflung +0.942 sprsound +0.869 mitdb +1.042 svdb +0.992
+      lambda 0.85 per population icbhi +1.008 hflung +0.949 sprsound +0.905 mitdb +1.024 svdb +0.988
+  dstar   0.15: +0.565 [+0.528, +0.601] | 0.30: +0.454 [+0.426, +0.480] | 0.50: +0.326 [+0.309, +0.342] | 0.70: +0.195 [+0.187, +0.204] | 0.85: +0.098 [+0.094, +0.103]
+      lambda 0.15 per population icbhi +0.669 hflung +0.567 sprsound +0.475 mitdb +0.468 svdb +0.647
+      lambda 0.30 per population icbhi +0.532 hflung +0.452 sprsound +0.378 mitdb +0.376 svdb +0.533
+      lambda 0.50 per population icbhi +0.365 hflung +0.328 sprsound +0.266 mitdb +0.288 svdb +0.380
+      lambda 0.70 per population icbhi +0.230 hflung +0.193 sprsound +0.147 mitdb +0.178 svdb +0.229
+      lambda 0.85 per population icbhi +0.116 hflung +0.099 sprsound +0.070 mitdb +0.094 svdb +0.112
+  own     0.15: +0.084 [+0.076, +0.094] | 0.30: +0.124 [+0.111, +0.136] | 0.50: +0.152 [+0.142, +0.162] | 0.70: +0.132 [+0.125, +0.139] | 0.85: +0.081 [+0.077, +0.086]
+      lambda 0.15 per population icbhi +0.116 hflung +0.084 sprsound +0.054 mitdb +0.085 svdb +0.083
+      lambda 0.30 per population icbhi +0.153 hflung +0.118 sprsound +0.081 mitdb +0.122 svdb +0.145
+      lambda 0.50 per population icbhi +0.169 hflung +0.152 sprsound +0.102 mitdb +0.156 svdb +0.181
+      lambda 0.70 per population icbhi +0.161 hflung +0.126 sprsound +0.087 mitdb +0.130 svdb +0.157
+      lambda 0.85 per population icbhi +0.095 hflung +0.080 sprsound +0.054 mitdb +0.084 svdb +0.094
+  perf    0.15: +3.592 [+3.442, +3.733] | 0.30: +1.461 [+1.400, +1.516] | 0.50: +0.612 [+0.592, +0.630] | 0.70: +0.274 [+0.263, +0.285] | 0.85: +0.114 [+0.110, +0.119]
+      lambda 0.15 per population icbhi +4.227 hflung +3.546 sprsound +2.407 mitdb +3.646 svdb +4.134
+      lambda 0.30 per population icbhi +1.679 hflung +1.442 sprsound +1.027 mitdb +1.441 svdb +1.718
+      lambda 0.50 per population icbhi +0.660 hflung +0.618 sprsound +0.435 mitdb +0.621 svdb +0.726
+      lambda 0.70 per population icbhi +0.325 hflung +0.263 sprsound +0.188 mitdb +0.264 svdb +0.328
+      lambda 0.85 per population icbhi +0.142 hflung +0.111 sprsound +0.075 mitdb +0.112 svdb +0.131
+  slope_own  +0.9733 [+0.9443, +1.0018]  per population icbhi +0.957 hflung +0.951 sprsound +0.932 mitdb +1.007 svdb +1.019
+  icpt_own   -0.0102 [-0.0286, +0.0099]  per population icbhi +0.012 hflung -0.009 sprsound -0.053 mitdb +0.028 svdb -0.029
+  slope_perf +1.0124 [+0.9831, +1.0436]  per population icbhi +0.944 hflung +1.053 sprsound +1.046 mitdb +1.024 svdb +0.995
+  icpt_perf  +0.0134 [-0.0059, +0.0311]  per population icbhi +0.037 hflung +0.001 sprsound +0.055 mitdb -0.038 svdb +0.012
+  err_own    +0.0356 [+0.0237, +0.0528]  per population icbhi +0.020 hflung +0.027 sprsound +0.077 mitdb +0.031 svdb +0.022
+  err_perf   +0.0304 [+0.0178, +0.0514]  per population icbhi +0.021 hflung +0.020 sprsound +0.072 mitdb +0.029 svdb +0.011
+  err_gm     +0.1044 [+0.0600, +0.1612]  per population icbhi +0.046 hflung +0.062 sprsound +0.242 mitdb +0.109 svdb +0.062
+  viol       +0.0000 [+0.0000, +0.0400]  per population icbhi +0.000 hflung +0.000 sprsound +0.000 mitdb +0.000 svdb +0.000
+==== accuracy
+  r_own   0.15: +0.446 [+0.373, +0.524] | 0.30: +0.941 [+0.825, +1.000] | 0.50: +1.000 [+1.000, +1.000] | 0.70: +1.000 [+1.000, +1.000] | 0.85: +1.000 [+0.600, +1.000]
+      lambda 0.15 per population icbhi +0.542 hflung -0.047 sprsound -0.157 mitdb +0.892 svdb +1.000
+      lambda 0.30 per population icbhi +1.000 hflung +1.000 sprsound +0.703 mitdb +1.000 svdb +1.000
+      lambda 0.50 per population icbhi +1.000 hflung +1.000 sprsound +1.000 mitdb +1.000 svdb +1.000
+      lambda 0.70 per population icbhi +1.000 hflung +1.000 sprsound +1.000 mitdb +1.000 svdb +1.000
+      lambda 0.85 per population icbhi +1.000 hflung +1.000 sprsound +1.000 mitdb +1.000 svdb +1.000
+  r_perf  0.15: +0.891 [+0.824, +0.955] | 0.30: +0.840 [+0.768, +0.912] | 0.50: +0.776 [+0.701, +0.856] | 0.70: +0.624 [+0.495, +1.113] | 0.85: +0.483 [+0.192, +0.673]
+      lambda 0.15 per population icbhi +0.985 hflung +0.927 sprsound +0.815 mitdb +0.733 svdb +0.996
+      lambda 0.30 per population icbhi +0.866 hflung +0.808 sprsound +0.793 mitdb +0.785 svdb +0.947
+      lambda 0.50 per population icbhi +0.857 hflung +0.659 sprsound +0.739 mitdb +0.796 svdb +0.827
+      lambda 0.70 per population icbhi +0.556 hflung +0.391 sprsound +0.885 mitdb +0.746 svdb +0.544
+      lambda 0.85 per population icbhi +0.333 hflung +0.161 sprsound +1.000 mitdb +0.643 svdb +0.280
+  gm      0.15: +0.569 [+0.521, +0.680] | 0.30: +1.057 [+0.940, +1.134] | 0.50: +1.139 [+1.091, +1.206] | 0.70: +1.304 [+1.167, +1.490] | 0.85: +1.673 [+0.985, +2.014]
+      lambda 0.15 per population icbhi +0.742 hflung +0.000 sprsound +0.000 mitdb +1.103 svdb +1.002
+      lambda 0.30 per population icbhi +1.074 hflung +1.113 sprsound +0.942 mitdb +1.128 svdb +1.028
+      lambda 0.50 per population icbhi +1.080 hflung +1.232 sprsound +1.163 mitdb +1.121 svdb +1.100
+      lambda 0.70 per population icbhi +1.342 hflung +1.599 sprsound +1.063 mitdb +1.158 svdb +1.356
+      lambda 0.85 per population icbhi +1.732 hflung +2.495 sprsound +1.000 mitdb +1.247 svdb +1.890
+  dstar   0.15: +0.437 [+0.402, +0.472] | 0.30: +0.286 [+0.260, +0.311] | 0.50: +0.151 [+0.135, +0.166] | 0.70: +0.036 [+0.029, +0.043] | 0.85: +0.004 [+0.002, +0.007]
+      lambda 0.15 per population icbhi +0.555 hflung +0.473 sprsound +0.314 mitdb +0.331 svdb +0.515
+      lambda 0.30 per population icbhi +0.336 hflung +0.306 sprsound +0.200 mitdb +0.229 svdb +0.359
+      lambda 0.50 per population icbhi +0.197 hflung +0.173 sprsound +0.077 mitdb +0.133 svdb +0.174
+      lambda 0.70 per population icbhi +0.041 hflung +0.049 sprsound +0.018 mitdb +0.037 svdb +0.036
+      lambda 0.85 per population icbhi +0.003 hflung +0.006 sprsound +0.003 mitdb +0.007 svdb +0.002
+  own     0.15: +0.208 [+0.165, +0.251] | 0.30: +0.274 [+0.242, +0.306] | 0.50: +0.151 [+0.135, +0.166] | 0.70: +0.036 [+0.029, +0.043] | 0.85: +0.004 [+0.002, +0.007]
+      lambda 0.15 per population icbhi +0.301 hflung -0.022 sprsound -0.049 mitdb +0.295 svdb +0.515
+      lambda 0.30 per population icbhi +0.336 hflung +0.306 sprsound +0.141 mitdb +0.229 svdb +0.359
+      lambda 0.50 per population icbhi +0.197 hflung +0.173 sprsound +0.077 mitdb +0.133 svdb +0.174
+      lambda 0.70 per population icbhi +0.041 hflung +0.049 sprsound +0.018 mitdb +0.037 svdb +0.036
+      lambda 0.85 per population icbhi +0.003 hflung +0.006 sprsound +0.003 mitdb +0.007 svdb +0.002
+  perf    0.15: +0.485 [+0.463, +0.509] | 0.30: +0.338 [+0.314, +0.358] | 0.50: +0.195 [+0.177, +0.212] | 0.70: +0.067 [+0.056, +0.078] | 0.85: +0.014 [+0.010, +0.019]
+      lambda 0.15 per population icbhi +0.563 hflung +0.510 sprsound +0.385 mitdb +0.452 svdb +0.517
+      lambda 0.30 per population icbhi +0.388 hflung +0.379 sprsound +0.252 mitdb +0.292 svdb +0.380
+      lambda 0.50 per population icbhi +0.230 hflung +0.263 sprsound +0.105 mitdb +0.167 svdb +0.211
+      lambda 0.70 per population icbhi +0.074 hflung +0.125 sprsound +0.020 mitdb +0.050 svdb +0.067
+      lambda 0.85 per population icbhi +0.008 hflung +0.040 sprsound +0.003 mitdb +0.011 svdb +0.009
+  slope_own  +0.6330 [+0.1596, +0.7065]  per population icbhi +0.493 hflung +1.127 sprsound +1.428 mitdb +0.116 svdb +0.000
+  icpt_own   +0.5608 [+0.5057, +0.7306]  per population icbhi +0.662 hflung +0.227 sprsound -0.005 mitdb +0.920 svdb +1.000
+  slope_perf -0.5718 [-0.8637, -0.2484]  per population icbhi -0.893 hflung -1.081 sprsound +0.255 mitdb -0.121 svdb -1.019
+  icpt_perf  +1.0088 [+0.8973, +1.1259]  per population icbhi +1.166 hflung +1.129 sprsound +0.719 mitdb +0.801 svdb +1.228
+  err_own    +0.5296 [+0.4857, +0.5679]  per population icbhi +0.498 hflung +0.406 sprsound +0.362 mitdb +0.657 svdb +0.724
+  err_perf   +0.5787 [+0.5227, +0.6437]  per population icbhi +0.646 hflung +0.565 sprsound +0.538 mitdb +0.470 svdb +0.673
+  err_gm     +2.8100 [+1.5127, +2.9329]  per population icbhi +0.193 hflung +6.584 sprsound +7.124 mitdb +0.112 svdb +0.037
+  viol       +0.0000 [+0.0000, +0.1600]  per population icbhi +0.000 hflung +0.000 sprsound +0.000 mitdb +0.000 svdb +0.000
+  icbhi realized reliability 0.154 0.314 0.510 0.727 0.836; coef ratio lr 0.21 0.49 0.86 1.11 1.09; ls 0.15 0.29 0.49 0.70 0.84
+  hflung realized reliability 0.149 0.301 0.506 0.698 0.851; coef ratio lr 0.16 0.34 0.64 0.92 1.04; ls 0.15 0.30 0.50 0.70 0.85
+  sprsound realized reliability 0.141 0.278 0.475 0.685 0.835; coef ratio lr 0.43 0.78 1.06 1.15 1.08; ls 0.15 0.29 0.47 0.68 0.83
+  mitdb realized reliability 0.157 0.314 0.521 0.714 0.863; coef ratio lr 0.33 0.66 0.96 1.14 1.13; ls 0.15 0.31 0.51 0.71 0.86
+  svdb realized reliability 0.149 0.296 0.503 0.700 0.852; coef ratio lr 0.15 0.36 0.78 1.24 1.20; ls 0.15 0.29 0.50 0.70 0.85
+wrote artifacts/part19/part19_constants.json hash b0ace1a151ad

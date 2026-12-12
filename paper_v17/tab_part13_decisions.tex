@@ -1,0 +1,29 @@
+\begin{tabular}{@{}lllcc@{}}
+\toprule
+state & consumer & rule & adults to ICBHI & children to ICBHI\\
+\midrule
+transferred & LR & textbook & 96; 60 & 88; 88\\
+transferred & LR & matched & 100; 64 & 100; 100\\
+transferred & LR & annotation-trained & 100; 64 & 100; 100\\
+transferred & LR & matched, $\tfrac1{16}$ pilot & 92; 56 & 92; 92\\
+transferred & LR & retraining pilot & 0; 36 & 48; 48\\
+\addlinespace[2pt]
+transferred & trees & textbook & 80; 56 & 96; 76\\
+transferred & trees & matched & 100; 44 & 100; 80\\
+transferred & trees & annotation-trained & 100; 44 & 100; 80\\
+transferred & trees & matched, $\tfrac1{16}$ pilot & 80; 40 & 72; 76\\
+transferred & trees & retraining pilot & 28; 60 & 24; 44\\
+\addlinespace[2pt]
+weak segmenter & LR & textbook & 16; 76 & 48; 52\\
+weak segmenter & LR & matched & 40; 68 & 64; 68\\
+weak segmenter & LR & annotation-trained & 40; 68 & 60; 64\\
+weak segmenter & LR & matched, $\tfrac1{16}$ pilot & 48; 52 & 52; 40\\
+weak segmenter & LR & retraining pilot & 8; 84 & 16; 44\\
+\addlinespace[2pt]
+weak segmenter & trees & textbook & 64; 48 & 68; 32\\
+weak segmenter & trees & matched & 88; 24 & 60; 40\\
+weak segmenter & trees & annotation-trained & 64; 40 & 52; 48\\
+weak segmenter & trees & matched, $\tfrac1{16}$ pilot & 36; 68 & 44; 56\\
+weak segmenter & trees & retraining pilot & 24; 64 & 16; 84\\
+\bottomrule
+\end{tabular}

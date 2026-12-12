@@ -1,0 +1,21 @@
+{
+ "part": "14",
+ "title": "matched training of neural consumers",
+ "hypotheses": [
+  {
+   "h": "H1",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "H2",
+   "tested": false,
+   "ok": false
+  },
+  {
+   "h": "H3",
+   "tested": false,
+   "ok": false
+  }
+ ]
+}

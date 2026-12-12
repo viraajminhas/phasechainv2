@@ -1,0 +1,200 @@
+# Part 22 (FROZEN 2026-10-24 17:51 -0400): What sets the logistic consumer's departure from the dilution law at known reliability? Does a label that carries noise of its own restore the law's dose response (Arm B), and does the regularizer set the over-credit side rather than the under-credit side (Arm A)?
+
+## Why this part
+Part 19 built step outputs of known reliability lambda from the real annotated presence features of five populations and
+found the dilution law exact for least-squares consumers (L0) but only directional for the paper's logistic consumer
+(C = 1): the textbook share C_own / D* rose with lambda at slope 1.33 rather than 1 (L1 passed), exceeded 1 at
+lambda = 0.85 (1.17, a violation of the lower bound by under 0.005 nats), the over-credit ratio D* / C_perf flattened near
+0.6 from lambda = 0.5 up, and the calibration test L2 failed (D*-weighted error 0.167 against 0.10; L3 not reached).
+After that read, two explanations were written into supplement S1. (A) Item (v): in every population the record label is
+a function of the annotated findings (exactly in ICBHI, SPRSound, MIT-BIH and SVDB; in 94.5% of rows in HF_Lung), so the
+annotation-trained consumer f_j faces separable or nearly separable data; in log-loss its ideal fit is unbounded and the
+fitted one is set by the regularizer, and every credit that contains A(f_j, Z), that is D* and C_perf, inherits that.
+(B) The Remark: for Bayes consumers under any proper scoring rule the two gaps are forward and reverse divergences, the
+lambda law is their small-signal (quadratic) form, and C_perf is infinite in log-loss whenever the label is a function of
+the annotation; so a label that carries noise of its own (a weaker signal, a bounded Bayes loss) should bring the logistic
+ratios toward the law. Both were offered as explanations after the fact. Part 22 tests them on the outcome patients after
+a rehearsal on the validation patients that reshaped both hypotheses (disclosure 6). Nothing else about the paper changes
+whichever way it falls: the lemma, the least-squares proposition and Part 19's passes and failures stand; what is at stake
+is the sentence that says the paper's consumer "followed the direction, not the sizes", and whether the paper can say why.
+
+## Design (run_p22.py; data, splits and noise construction from the frozen run_p19.py; CPU, this machine)
+Populations, rows, labels, Z, VALIDATION patients, outer groups, FIT_g, OUT_g and DEV exactly as Part 19 (same hashes
+'part19val_' and 'part19outer_'). Z is the binary annotated presence [CAS, DAS, CAS*DAS] or [S, V, S*V]. Levels lambda in
+{0.15, 0.30, 0.50, 0.70, 0.85}; step output X = Z + e, e ~ N(0, ((1 - lambda) / lambda) Cov(Z)), one draw per
+(population, seed, level) fixed per row, drawn with Part 22's own keys ('part22noise_<pop>_<seed>_<level>'), so every
+cell is an independent replication of Part 19's construction.
+Arm A (regularization sweep, the paper's label): both logistic consumers (f_j on Z, f_0 on X; multinomial, lbfgs,
+max_iter 5000) refit at C in {0.01, 0.1, 1, 10, 100, 1e4}; the paper's C is 1. Saved per evaluation row and (level, C):
+log-likelihood (clipped at 1e-6, as the paper's scorers) and correctness of the four (consumer, input) pairs; per
+(level, C): the coefficient norms of f_0 and f_j.
+Arm B (label noise, the paper's C = 1): for q in {0, 0.1, 0.2, 0.3} each row's record label is replaced with probability
+q by a uniformly drawn other class, one draw per (population, seed, q) fixed per row ('part22flip_<pop>_<seed>_<q>'),
+applied to fitting and evaluation rows alike (the noisy label is the world's label; its Bayes posterior given Z puts
+1 - q on the rule's class). The logistic pair and the least-squares pair (one-hot labels, intercept; the proposition's
+exact case, which holds for any label distribution) are fitted on FIT_g and scored on the evaluation rows; saved per row
+and (level, q): log-likelihood, correctness and the least-squares score of the four pairs; per q: the realized flip share.
+Seeds 42, 123, 456, 789, 1234 (noise and flip draws; the consumers are deterministic). Runs in minutes on the CPU.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order J1, J2, J3: each is tested only if the previous one rejected)
+Statistic: per (population, seed, group) file the mean score of each pair over outcome rows at each (level, C) and
+(level, q); equal-weight mean over the 25 files of a population; credits C_own = A(f0, Z) - A(f0, X),
+C_perf = A(fj, Z) - A(fj, X), D* = A(fj, Z) - A(f0, X); ratios r_own = C_own / D*, r_perf = D* / C_perf; slopes
+slope_own(q) and slope_perf(q) = least-squares slopes of r_own and r_perf on lambda over the five levels, weighted by D*
+at each level (weights D*_k / sum D*, negative D* weighted 0; the proposition: 1 for both; the unweighted slopes that
+Part 19 reported are readings); calibration errors err_own(q) and err_perf(q) = means over the five levels of |r_own - lambda|
+and |r_perf - lambda| weighted by D* at each level (weights D*_k / sum D*, negative D* weighted 0), exactly Part 19's
+definitions. Every contrast is a function of these per-population quantities, averaged with equal weight over the five
+populations. 95% intervals and one-sided p from 10,000 crossed bootstrap replicates (seeds and patients resampled
+independently within each population, the same draw applied to both arms; every functional recomputed per replicate).
+Guard: every population's point estimate above 0; a test passes only if it is rejected AND its guard holds. Log-loss
+throughout. The hypotheses, margins and order below were fixed after the rehearsal (validation patients) and before the
+freeze; the outcome patients were not read (disclosure 6).
+J2 (label noise straightens the dose response; Arm B, C = 1):
+   [|slope_own(q = 0) - 1| - |slope_own(q = 0.3) - 1|] + [|slope_perf(q = 0) - 1| - |slope_perf(q = 0.3) - 1|] - 0.15 > 0.
+   Explanation (B) predicts that when the label is not a deterministic function of the annotation both ratios rise with
+   reliability at the law's unit slope. The slopes are D*-weighted because at q = 0.3 the credits at lambda = 0.85 are
+   about 0.03 nats and their ratio swings the unweighted slope (rehearsal: unweighted statistic +0.57 with a bootstrap
+   interval reaching -2.2; weighted +0.36 [+0.00, +0.43] before the margin was set).
+J1 (the regularizer sets the over-credit side, not the under-credit side; Arm A, the paper's label): weighted mean over
+   levels of [r_perf(C = 1) - r_perf(C = 1e4)] - |r_own(C = 1) - r_own(C = 1e4)| - 0.05 > 0, with weights D* at
+   C = 1 restricted to levels whose D* at C = 1 is at least 0.05 nats (a ratio of two near-zero credits is not read;
+   at lambda = 0.85 D* is about 0.03 nats and the ratios there are unstable). The revised explanation (A) predicts that
+   weaker regularization makes the annotation-trained consumer more confident, which costs it on noisy input (C_perf
+   grows, r_perf falls) but changes nothing on clean input, where both consumers are already near-perfect (r_own stays).
+J3 (the sizes hold under label noise; Arm B at q = 0.3): 0.10 - (err_own(q = 0.3) + err_perf(q = 0.3)) / 2 > 0,
+   Part 19's tolerance for the two calibration errors (L2, L3) applied at the noisy label. Expected to fail (disclosure 6);
+   kept as the honest size test.
+Readings (no threshold): r_own, r_perf, D*, C_own, C_perf, the under-credit gap D* - C_own and the over-credit gap
+C_perf - D* at every (level, C) and (level, q) in log-loss and accuracy; the least-squares ratios and errors at every q
+(the apparatus control: its errors should stay near Part 19's 0.01 at every q); the share of levels with a ratio above 1
+at each C and q (the ordering violation); slopes and calibration errors at each q; the geometric-mean error at each q;
+coefficient-norm ratios; realized reliability and flip shares. Arm A's C = 1 column and Arm B's q = 0 column replicate
+Part 19's logistic cells with fresh noise draws and are reported beside Part 19's values.
+
+## Rehearsal results (VALIDATION rows per population: {'icbhi': 122, 'hflung': 2081, 'sprsound': 427, 'mitdb': 420, 'svdb': 960}; VALIDATION patients: {'icbhi': 20, 'hflung': 35, 'sprsound': 47, 'mitdb': 7, 'svdb': 16}; seeds {'icbhi': [42, 123, 456], 'hflung': [42, 123, 456], 'sprsound': [42, 123, 456], 'mitdb': [42, 123, 456], 'svdb': [42, 123, 456]}; seeds and patients resampled, crossed, 4,000 replicates; every rehearsal file was produced by run_p22.py exactly as hashed below; the margins, the test order and this text were completed after reading it)
+J1 (margin 0.05): +0.0955 [+0.0859, +0.1044], one-sided p 0.0002 (icbhi +0.1146, hflung +0.1334, sprsound +0.0792, mitdb +0.0839, svdb +0.0661)
+J2 (margin 0.15): +0.4610 [+0.1002, +0.5332], one-sided p 0.0192 (icbhi +0.3465, hflung +0.4911, sprsound +0.7915, mitdb +0.1439, svdb +0.5320)
+J3 (margin 0.10): -0.0435 [-0.0829, -0.0344], one-sided p 1.0000 (icbhi -0.0588, hflung -0.0414, sprsound -0.0358, mitdb -0.0184, svdb -0.0629)
+Arm A (log-loss), C grid [0.01, 0.1, 1.0, 10.0, 100.0, 10000.0]; rows lambda [0.15, 0.3, 0.5, 0.7, 0.85]:
+  r_own by level: lambda 0.15: +0.181 +0.190 +0.200 +0.202 +0.203 +0.203; lambda 0.30: +0.311 +0.413 +0.468 +0.481 +0.483 +0.483; lambda 0.50: +0.483 +0.705 +0.826 +0.855 +0.861 +0.862; lambda 0.70: +0.570 +0.873 +1.006 +1.000 +0.991 +0.990; lambda 0.85: +0.653 +1.009 +1.162 +1.124 +1.165 +2.020
+  r_perf by level: lambda 0.15: +0.652 +0.406 +0.295 +0.238 +0.213 +0.203; lambda 0.30: +1.015 +0.638 +0.449 +0.343 +0.289 +0.270; lambda 0.50: +1.289 +0.849 +0.622 +0.484 +0.403 +0.370; lambda 0.70: +1.482 +0.925 +0.651 +0.513 +0.435 +0.411; lambda 0.85: +1.444 +0.885 +0.572 +0.380 +0.242 +0.286
+  dstar by level: lambda 0.15: +0.566 +0.864 +0.936 +0.948 +0.949 +0.949; lambda 0.30: +0.403 +0.630 +0.678 +0.685 +0.687 +0.687; lambda 0.50: +0.244 +0.362 +0.374 +0.377 +0.379 +0.379; lambda 0.70: +0.120 +0.145 +0.120 +0.109 +0.108 +0.109; lambda 0.85: +0.053 +0.053 +0.031 +0.020 +0.017 +0.018
+  violation share by C: +0.680 +0.280 +0.280 +0.280 +0.280 +0.240
+Arm B (log-loss, the paper consumer), q grid [0.0, 0.1, 0.2, 0.3]:
+  r_own by level: lambda 0.15: +0.200 +0.196 +0.179 +0.184; lambda 0.30: +0.468 +0.450 +0.407 +0.365; lambda 0.50: +0.826 +0.756 +0.654 +0.620; lambda 0.70: +1.006 +0.915 +0.877 +0.820; lambda 0.85: +1.162 +0.974 +0.931 +0.890
+  r_perf by level: lambda 0.15: +0.295 +0.360 +0.357 +0.318; lambda 0.30: +0.449 +0.576 +0.575 +0.541; lambda 0.50: +0.622 +0.810 +0.821 +0.775; lambda 0.70: +0.651 +0.909 +0.938 +0.909; lambda 0.85: +0.572 +0.936 +0.995 +1.008
+  gm by level: lambda 0.15: +0.832 +0.742 +0.713 +0.768; lambda 0.30: +1.026 +0.888 +0.844 +0.827; lambda 0.50: +1.159 +0.966 +0.893 +0.899; lambda 0.70: +1.250 +1.002 +0.967 +0.950; lambda 0.85: +1.439 +1.019 +0.967 +0.942
+  err_own by q: +0.152 +0.133 +0.096 +0.075 [lo +0.136 +0.110 +0.076 +0.062; hi +0.170 +0.172 +0.135 +0.123] (icbhi +0.139 +0.147 +0.091 +0.044; hflung +0.144 +0.130 +0.107 +0.068; sprsound +0.154 +0.056 +0.064 +0.017; mitdb +0.160 +0.160 +0.115 +0.125; svdb +0.162 +0.172 +0.104 +0.120)
+  err_perf by q: +0.143 +0.244 +0.248 +0.212 [lo +0.120 +0.208 +0.203 +0.166; hi +0.170 +0.290 +0.298 +0.282] (icbhi +0.177 +0.290 +0.278 +0.274; hflung +0.086 +0.254 +0.234 +0.215; sprsound +0.199 +0.220 +0.256 +0.255; mitdb +0.107 +0.159 +0.172 +0.112; svdb +0.148 +0.299 +0.298 +0.206)
+  err_gm by q: +0.146 +0.173 +0.215 +0.198 [lo +0.126 +0.133 +0.154 +0.139; hi +0.197 +0.262 +0.332 +0.363] (icbhi +0.166 +0.202 +0.235 +0.288; hflung +0.150 +0.183 +0.174 +0.201; sprsound +0.204 +0.248 +0.334 +0.341; mitdb +0.057 +0.058 +0.080 +0.026; svdb +0.152 +0.172 +0.251 +0.131)
+  slope_own by q: +1.366 +1.124 +1.098 +1.039 [lo +1.307 +1.019 +0.989 +0.573; hi +1.489 +1.227 +1.187 +1.406] (icbhi +1.428 +1.161 +1.122 +1.019; hflung +1.053 +1.219 +1.133 +1.067; sprsound +1.494 +0.951 +1.005 +0.917; mitdb +1.337 +1.103 +1.080 +1.068; svdb +1.519 +1.185 +1.153 +1.126)
+  slope_perf by q: +0.422 +0.825 +0.911 +0.969 [lo +0.353 +0.717 +0.833 +0.135; hi +0.472 +0.913 +1.060 +1.727] (icbhi +0.497 +0.787 +0.918 +1.043; hflung +0.399 +0.834 +0.891 +0.955; sprsound +0.342 +0.730 +0.905 +0.974; mitdb +0.643 +0.931 +0.969 +0.962; svdb +0.231 +0.841 +0.871 +0.911)
+  wslope_own by q: +1.582 +1.314 +1.216 +1.130 [lo +1.521 +1.235 +1.128 +1.014; hi +1.652 +1.398 +1.314 +1.268] (icbhi +1.578 +1.376 +1.208 +1.133; hflung +1.389 +1.379 +1.251 +1.159; sprsound +1.775 +1.090 +1.136 +0.946; mitdb +1.432 +1.279 +1.163 +1.150; svdb +1.738 +1.446 +1.322 +1.260)
+  wslope_perf by q: +0.736 +1.009 +1.057 +1.084 [lo +0.683 +0.944 +0.992 +0.959; hi +0.801 +1.092 +1.150 +1.280] (icbhi +0.778 +0.993 +1.066 +1.171; hflung +0.519 +1.045 +1.055 +1.069; sprsound +0.671 +0.853 +1.006 +1.108; mitdb +0.954 +1.039 +1.076 +1.034; svdb +0.759 +1.117 +1.081 +1.036)
+Arm B (least squares, the apparatus control), q grid [0.0, 0.1, 0.2, 0.3]:
+  r_own by level: lambda 0.15: +0.132 +0.130 +0.130 +0.138; lambda 0.30: +0.266 +0.275 +0.269 +0.259; lambda 0.50: +0.473 +0.472 +0.445 +0.467; lambda 0.70: +0.669 +0.674 +0.674 +0.675; lambda 0.85: +0.829 +0.831 +0.813 +0.807
+  r_perf by level: lambda 0.15: +0.158 +0.158 +0.162 +0.159; lambda 0.30: +0.313 +0.312 +0.317 +0.316; lambda 0.50: +0.524 +0.527 +0.536 +0.534; lambda 0.70: +0.736 +0.736 +0.745 +0.738; lambda 0.85: +0.880 +0.882 +0.896 +0.894
+  gm by level: lambda 0.15: +0.915 +0.911 +0.897 +0.943; lambda 0.30: +0.926 +0.944 +0.923 +0.914; lambda 0.50: +0.953 +0.950 +0.913 +0.942; lambda 0.70: +0.955 +0.959 +0.952 +0.960; lambda 0.85: +0.971 +0.972 +0.953 +0.954
+  err_own by q: +0.037 +0.034 +0.036 +0.047 [lo +0.025 +0.027 +0.031 +0.038; hi +0.055 +0.065 +0.069 +0.088] (icbhi +0.025 +0.017 +0.026 +0.057; hflung +0.025 +0.029 +0.024 +0.031; sprsound +0.091 +0.096 +0.077 +0.095; mitdb +0.027 +0.026 +0.022 +0.041; svdb +0.016 +0.004 +0.031 +0.009)
+  err_perf by q: +0.026 +0.027 +0.029 +0.044 [lo +0.015 +0.017 +0.018 +0.026; hi +0.048 +0.058 +0.064 +0.087] (icbhi +0.013 +0.010 +0.017 +0.039; hflung +0.021 +0.020 +0.021 +0.036; sprsound +0.067 +0.081 +0.069 +0.089; mitdb +0.021 +0.020 +0.016 +0.045; svdb +0.006 +0.005 +0.019 +0.013)
+  err_gm by q: +0.111 +0.102 +0.108 +0.139 [lo +0.061 +0.064 +0.075 +0.091; hi +0.175 +0.196 +0.217 +0.316] (icbhi +0.065 +0.057 +0.068 +0.146; hflung +0.066 +0.073 +0.064 +0.095; sprsound +0.303 +0.306 +0.283 +0.295; mitdb +0.081 +0.070 +0.040 +0.132; svdb +0.040 +0.006 +0.082 +0.025)
+  slope_own by q: +0.999 +1.000 +0.985 +0.976 [lo +0.969 +0.937 +0.915 +0.839; hi +1.029 +1.067 +1.078 +1.090] (icbhi +1.028 +1.035 +1.023 +0.921; hflung +0.965 +0.972 +0.958 +0.924; sprsound +0.975 +0.946 +0.970 +0.912; mitdb +1.018 +1.020 +0.998 +1.081; svdb +1.008 +1.027 +0.974 +1.042)
+  slope_perf by q: +1.038 +1.039 +1.053 +1.051 [lo +1.007 +0.984 +0.981 +0.946; hi +1.070 +1.105 +1.125 +1.211] (icbhi +1.023 +1.025 +1.034 +1.133; hflung +1.047 +1.041 +1.048 +1.085; sprsound +1.084 +1.114 +1.073 +1.124; mitdb +1.035 +1.040 +1.077 +0.966; svdb +1.000 +0.975 +1.035 +0.948)
+  wslope_own by q: +0.989 +0.992 +0.972 +0.971 [lo +0.955 +0.928 +0.895 +0.875; hi +1.025 +1.064 +1.077 +1.082] (icbhi +1.006 +1.044 +0.998 +0.925; hflung +0.952 +0.956 +0.947 +0.930; sprsound +0.946 +0.895 +0.946 +0.862; mitdb +1.036 +1.048 +0.993 +1.098; svdb +1.005 +1.017 +0.974 +1.040)
+  wslope_perf by q: +1.043 +1.046 +1.059 +1.056 [lo +1.008 +0.985 +0.987 +0.969; hi +1.080 +1.113 +1.134 +1.167] (icbhi +1.023 +1.018 +1.033 +1.115; hflung +1.049 +1.044 +1.050 +1.086; sprsound +1.111 +1.153 +1.106 +1.165; mitdb +1.021 +1.026 +1.062 +0.957; svdb +1.011 +0.987 +1.046 +0.958)
+Arm B (accuracy), q grid [0.0, 0.1, 0.2, 0.3]:
+  r_own by level: lambda 0.15: +0.423 +0.514 +0.432 +0.420; lambda 0.30: +0.879 +0.750 +0.694 +0.771; lambda 0.50: +1.000 +1.000 +1.000 +1.000; lambda 0.70: +1.000 +1.000 +1.000 +1.000; lambda 0.85: +0.800 +0.800 +0.800 +0.400
+  r_perf by level: lambda 0.15: +0.865 +0.909 +0.941 +0.935; lambda 0.30: +0.824 +0.904 +0.937 +0.983; lambda 0.50: +0.722 +0.907 +0.942 +1.006; lambda 0.70: +0.636 +0.874 +0.924 +0.933; lambda 0.85: +0.483 +69444.859 +0.771 +0.429
+  gm by level: lambda 0.15: +0.571 +0.674 +0.595 +0.588; lambda 0.30: +1.018 +0.830 +0.825 +0.809; lambda 0.50: +1.181 +1.053 +1.035 +0.999; lambda 0.70: +1.285 +1.075 +1.042 +1.043; lambda 0.85: +1.391 +0.747 +0.862 +0.387
+  err_own by q: +0.510 +0.536 +0.505 +0.481 [lo +0.478 +0.496 +0.466 +0.436; hi +0.558 +0.596 +0.576 +0.560] (icbhi +0.468 +0.547 +0.469 +0.442; hflung +0.421 +0.351 +0.353 +0.350; sprsound +0.279 +0.412 +0.479 +0.362; mitdb +0.660 +0.648 +0.503 +0.531; svdb +0.720 +0.722 +0.722 +0.720)
+  err_perf by q: +0.548 +26.289 +0.663 +0.679 [lo +0.493 +0.565 +0.586 +0.595; hi +13856.367 +898.896 +289.639 +119.272] (icbhi +0.566 +0.639 +0.716 +0.715; hflung +0.560 +0.703 +0.732 +0.764; sprsound +0.509 +0.549 +0.639 +0.650; mitdb +0.457 +0.475 +0.472 +0.509; svdb +0.650 +129.076 +0.756 +0.755)
+  err_gm by q: +2.789 +2.415 +2.434 +2.442 [lo +1.554 +1.457 +2.253 +1.497; hi +3.688 +3.712 +3.843 +3.798] (icbhi +0.198 +0.101 +0.207 +0.202; hflung +6.458 +0.379 +0.376 +0.394; sprsound +7.121 +11.471 +11.435 +11.478; mitdb +0.120 +0.102 +0.135 +0.116; svdb +0.046 +0.024 +0.019 +0.020)
+  slope_own by q: +0.481 +0.462 +0.585 +0.120 [lo -0.001 -0.204 +0.012 -0.303; hi +0.556 +0.505 +0.683 +0.303] (icbhi +0.566 +0.396 +0.562 -0.435; hflung +1.146 +0.853 +0.846 +0.862; sprsound +0.573 +0.926 +1.031 +0.820; mitdb +0.119 +0.136 +0.486 +0.429; svdb +0.000 +0.000 +0.000 -1.077)
+  slope_perf by q: -0.527 +74785.773 -0.191 -0.576 [lo -1.003 -0.915 -0.839 -1.083; hi +1794871.173 +448717.164 +224358.639 +130308.471] (icbhi +0.637 +0.058 -0.655 -0.993; hflung -1.125 -0.566 -0.249 +0.053; sprsound -0.959 -0.944 -0.856 -0.961; mitdb -0.240 -0.195 +0.379 +0.199; svdb -0.950 +373930.513 +0.426 -1.177)
+  wslope_own by q: +1.402 +1.153 +1.323 +1.364 [lo +1.204 +0.857 +0.940 +1.002; hi +1.618 +1.464 +1.805 +1.875] (icbhi +1.222 +0.892 +1.354 +1.331; hflung +2.558 +2.006 +2.003 +2.018; sprsound +2.957 +2.568 +2.229 +2.486; mitdb +0.272 +0.296 +1.027 +0.983; svdb +0.000 +0.000 +0.000 +0.000)
+  wslope_perf by q: -0.386 +643.510 -0.001 +0.132 [lo -0.529 -0.204 -0.157 -0.116; hi +260685.956 +20705.016 +7305.801 +2804.225] (icbhi -0.156 +0.017 -0.382 +0.293; hflung -0.938 -0.286 -0.185 +0.006; sprsound -0.361 -0.246 +0.463 +0.404; mitdb +0.078 +0.293 +0.262 +0.135; svdb -0.552 +3217.770 -0.163 -0.179)
+icbhi: realized reliability by level +0.150 +0.304 +0.505 +0.703 +0.850; flip share by q +0.000 +0.107 +0.202 +0.298.
+hflung: realized reliability by level +0.149 +0.302 +0.508 +0.699 +0.847; flip share by q +0.000 +0.102 +0.202 +0.295.
+sprsound: realized reliability by level +0.137 +0.280 +0.483 +0.672 +0.842; flip share by q +0.000 +0.100 +0.200 +0.275.
+mitdb: realized reliability by level +0.158 +0.313 +0.515 +0.718 +0.852; flip share by q +0.000 +0.097 +0.185 +0.308.
+svdb: realized reliability by level +0.149 +0.299 +0.500 +0.702 +0.853; flip share by q +0.000 +0.106 +0.194 +0.308.
+
+## Honest outcome statements, written in advance
+J2 pass: with a noisier label the paper's consumer follows the law's dose response, both ratios rising with reliability at
+   about the predicted unit slope; the paper says Part 19's slopes of 1.33 and 0.41 come from a label that is a
+   deterministic function of the annotation, and the Remark's small-signal reading gains a tested dose-response
+   prediction. Not rejected: label noise does not straighten the slopes; the Remark's small-signal reading does not
+   describe this consumer, the paper says so, and whatever follows J2 in the order is not tested.
+J1 pass: the regularizer sets the over-credit ratio and not the textbook share; the paper says the over-credit
+   flattening of Part 19 is a regularization effect on the annotation-trained consumer, while the textbook share's excess
+   over lambda (and its crossing of 1) is not, and item (v) is corrected accordingly (D* does not inherit the regularizer
+   once the clean fit is near-perfect). Not rejected: the asymmetry is not supported; item (v) is reported as a conjecture
+   that failed its test.
+J3 pass: at label-flip rate 0.3 both calibration errors are within the tolerance and the paper can say the law's sizes
+   hold for its consumer once the label is not a deterministic function of the annotation. Not rejected (or not tested):
+   the sizes still miss the tolerance at q = 0.3; the paper reports the measured errors (expected: the lower-bound error
+   near 0.07, the upper-bound ratio above lambda at every level) and keeps "the direction, not the sizes".
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing population named.
+Incomplete run: nothing is scored and the paper says so.
+
+## Disclosures
+1. Part 22 was designed on 2026-10-24 after Parts 1 to 21 were read, after the camera-ready text was written, and after
+   an internal review panel proposed a regularization sweep as the test of item (v). Explanations (A) and (B) were written
+   into the supplement before this part was designed. It was designed, rehearsed, frozen, run and scored within about
+   30 hours of the camera-ready deadline (25 Oct 2026, AoE); the code was written the same evening.
+2. The data, splits and construction are Part 19's. The outcome patients were read in Part 19 for the C = 1, q = 0
+   quantities, which Arm A's C = 1 column and Arm B's q = 0 column replicate with independent noise draws; the tests are
+   differences across C or across q, which Part 19 did not compute. Some Part 22 outcome patients were earlier parts'
+   validation patients and vice versa (Part 19, disclosure 7).
+3. The premise of explanation (A), that the label is a function of the annotation, holds exactly in four populations and
+   in 94.5% of HF_Lung's rows. In HF_Lung the clean fit is therefore not near-perfect (A(f_j, Z) about -0.22 nats at every
+   C in the rehearsal) and the mechanisms differ in size; the guard requires every population on the hypothesised side.
+4. Arm B's label noise is synthetic and symmetric. A pass shows that the paper's consumer follows the law's dose response
+   when the label carries noise of a known kind, not that the real record labels carry such noise. The realized flip
+   share is saved and reported.
+5. In log-loss the clip at 1e-6 bounds each row's loss at 13.8 nats; at C = 1e4 the annotation-trained consumer's
+   forecasts on noisy X can hit this clip, so C_perf at large C is clip-dependent. J1 uses ratios of credits, which stay
+   bounded, with weights taken at the paper's C = 1 and a floor on D*.
+6. The hypotheses were revised after the rehearsal on validation patients (seeds 42, 123, 456; read 2026-10-24 late
+   evening) and before the freeze. The draft had three tests: J1-draft, "weaker regularization lowers BOTH ratios"
+   (D*-weighted sum of the two drops from C = 1 to C = 1e4, margin 0.10); J2-draft, "label noise lowers BOTH calibration
+   errors" (sum of the two error drops from q = 0 to q = 0.3, margin 0.05); J3 as above. The rehearsal contradicted the
+   first half of each: from C = 1 to C = 1e4 the over-credit ratio fell by 0.12 to 0.19 in every population while the
+   textbook share changed by under 0.04 at lambda <= 0.7 (and became a ratio of near-zero credits at 0.85), because the
+   clean fits A(f_j, Z) and A(f_0, Z) are already within 0.04 nats of perfect at C = 1 in the four exact-rule populations
+   (so D* does not inherit the regularizer, contrary to item (v) as written); and from q = 0 to q = 0.3 the lower-bound
+   error fell (0.152 to 0.075) but the upper-bound error rose (0.143 to 0.212) because the over-credit ratio overshoots
+   lambda once the annotation-trained consumer is no longer overconfident, while both slopes moved to the law's 1 (own
+   1.37 to 1.04, perf 0.42 to 0.97). J1-draft was +0.040 [-0.030, +0.131] (p 0.04, SPRSound negative) and J2-draft
+   -0.042; J3 -0.044 (expected to fail on the outcome patients as well). The revised J2 tests the slope straightening and
+   the revised J1 the asymmetry, both of which the rehearsal showed in every population. Margins: J1 0.05 (rehearsal
+   +0.10 [+0.09, +0.10], smallest population +0.07 before the margin); J2 first drafted at 0.25 with unweighted slopes,
+   then, after the weighted slopes were adopted (the weighted q = 0 slopes sit nearer 1, so the effect is smaller),
+   set to 0.15 (rehearsal with the 0.25 margin: +0.36 [+0.00, +0.43], p 0.025, MIT-BIH +0.04; the raw pooled effect is
+   about 0.6 and the margin is a quarter of it). J3 keeps the draft tolerance; it was not loosened to make it pass. The
+   order puts the test the rehearsal supported most strongly first (J1), then J2, then J3, as in Parts 12 to 19. This is a development-set
+   revision in the sense of Part 17 (whose primary state was chosen after its rehearsal), and it is why the outcome
+   patients, which were never read for any Part 22 quantity, decide.
+7. Smoke tests and crash fixes before the freeze, if any, are listed in the Log; none read outcome rows.
+
+## Analysis plan
+p22_run.sh runs run_p22.py cf for every population with seeds 42, 123, 456, 789, 1234 on this machine (CPU); refused
+unless frozen (code hash over the Part 22 files and the frozen Part 19 helpers, constants sha256, artifact fingerprint of
+the five annotation files), PV3_TEST=1, the frozen seeds and grids, no SCORED marker and no STARTED marker (crash fix
+only under PV3_CRASHFIX=1). Then score_part22.py once (one-read marker with sha256 manifest; refuses if any file is
+missing, wrongly stamped, run at other grids, or has wrong keys or shapes), then make_part22_tables.py (paper codes
+J1, J2, J3; macros Pj) and make_scorecard.py.
+Part-22 hash: 4a4fa9b26ee6
+Constants sha256: cec265d5abba61a77b46c38d5976791a9b9167c6ee395c12514d3e775d5038e4
+Artifact fingerprint: a4cfde850c0a
+
+## Log
+2026-10-24 (local session): design written in the evening after the horizons panel; runner, gate, scorer, rehearsal and
+   freeze scripts cloned from Part 19; rehearsal run on validation patients (seeds 42, 123, 456; 27 s); the rehearsal
+   summary read and the hypotheses revised as in disclosure 6; a diagnostic read of the rehearsal files (clean-fit scores
+   by C and the label-rule share per population) was made to write the revised explanation; the scorer was changed to
+   the revised statistics and the rehearsal re-summarized; frozen below.
+2026-10-24 17:51 -0400 (local session): Part 22 FROZEN; p22_run.sh launched after this commit.
+2026-10-24 17:52 -0400 (local session): p22_run.sh launched after the freeze commit 2faac47; finished 17:57.
+2026-10-24 17:58 -0400 (local session): scored ONCE: J1 +0.105 [+0.100, +0.110] PASS; J2 +0.406 [+0.335, +0.460] PASS; J3 -0.039 [-0.045, -0.035] not rejected. Part 22 scorecard 2/3; all parts 66/108. Details in docs/PREREGISTRATION.md.

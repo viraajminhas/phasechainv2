@@ -1,0 +1,31 @@
+{
+ "part": "17",
+ "title": "positive control, weakened detector (ECG)",
+ "hypotheses": [
+  {
+   "h": "KL",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "KH",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "K1",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "S1",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "U1",
+   "tested": true,
+   "ok": false
+  }
+ ]
+}

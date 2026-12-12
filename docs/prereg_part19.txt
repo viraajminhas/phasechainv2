@@ -1,0 +1,152 @@
+# Part 19 (FROZEN 2026-10-17 23:51 -0400): The proposition at known reliability. When a step's output is its annotation plus noise of known reliability lambda, do the credits the paper's machinery computes land where regression dilution says: textbook credit = lambda D*, annotation-trained credit = D* / lambda, geometric mean of the two = D*?
+
+## Why this part
+The paper's dilution result (supplement S1) explains the direction and the scaling of both biases of ceiling analysis
+with one number, the reliability of the step's output, and is exact for least-squares consumers. The paper's consumers
+are logistic regressions scored in log-loss, and the paper says the result "explains the direction and the scaling of
+both biases, not their exact size". Part 19 measures the exact size. Reliability cannot be set in a real step, so the step
+output is built: the real annotated presence features of five populations (the paper's X^(findings)) plus Gaussian noise
+whose covariance is the signal's own, scaled so that every direction of feature space has reliability lambda; everything
+else (labels, patients, sample sizes, the consumer class, the three credits, the crossed bootstrap) is the paper's. If
+the ratios C_own / D* and D* / C_perf track lambda and their geometric mean recovers D*, the paper can say the dilution
+result describes its consumers quantitatively and a practitioner can read a step's reliability off two credits; if they
+do not, the paper reports where the real consumer departs from the linear picture and by how much. Both outcomes are
+reported. The least-squares pair is run alongside as a positive control for the apparatus: for least-squares consumers
+the identities hold in population for any signal distribution (second moments only; the proof in S1 uses nothing else),
+so a miss there would indict the machinery, not the proposition.
+
+## Design (run_p19.py; data by extract_part19_data.py through the frozen loaders; CPU, this machine)
+Populations: ICBHI (Part 13's icbhi_rec rows and four-class record label; 920 rows, 126 patients), HF_Lung (train
+folder, as Parts 12 and 16; 7,809 rows, 130 patients), SPRSound (2022 rows; 2,119 rows with a defined record label,
+284 patients; 185 rows without one dropped), MIT-BIH Arrhythmia (Part 15's windows; 2,638 rows, 43 patients) and MIT-BIH
+Supraventricular (4,680 rows, 78 patients). Z = the annotated presence features the paper's consumers read for the
+findings step ([CAS, DAS, both] or [S, V, both]); y = the record label (four classes). In every population the record
+label is, by its definition, a function of the annotated findings: it equals the presence rule in 100% of rows in
+ICBHI, SPRSound, MIT-BIH and SVDB and in 94.5% in HF_Lung (events the loader drops at the window edge or the cycle cap).
+The clean consumer is therefore near-perfect and the credits measure what noise alone costs; this is stated in the paper.
+Splits per population: VALIDATION patients = md5('part19val_<patient>') mod 100 < 20 (rehearsal only); the rest in five
+outer groups by md5('part19outer_<patient>') mod 5; FIT_g = non-VALIDATION patients outside group g; outcome rows OUT_g;
+DEV = the VALIDATION rows (saved with every outcome file, used by no test).
+Levels lambda in {0.15, 0.30, 0.50, 0.70, 0.85}. Step output X = Z + e, e ~ N(0, ((1 - lambda) / lambda) Cov(Z)), Cov(Z)
+over all rows of the population, one draw per (population, seed, level) fixed per row, so a window's output does not
+depend on the group. The realized reliability on FIT_g (mean over features of Var(Z) / Var(X)) is saved as a reading.
+Consumers on FIT_g: f_j on Z and f_0 on X, the paper's multinomial logistic regression (C = 1, as every part since
+Part 6); and the least-squares consumers on one-hot labels with an intercept (the proposition's exact case). Scores per
+outcome row: log-likelihood (clipped at 1e-6, as the paper's scorers), correctness, and the negative squared error summed
+over the four classes, for the four (consumer, input) pairs. Seeds 42, 123, 456, 789, 1234 (the noise draws); the
+consumers are deterministic. Nothing is trained on a GPU; the run takes minutes.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order V0, V1, V4, V2, V3: each is tested only if the previous one rejected)
+Statistic: per (population, seed, group) file the mean score of each pair over outcome rows; equal-weight mean over the
+25 files of a population; credits C_own = A(f0, Z) - A(f0, X), C_perf = A(fj, Z) - A(fj, X), D* = A(fj, Z) - A(f0, X);
+ratios r_own = C_own / D* and r_perf = D* / C_perf; geometric-mean ratio sqrt(C_own C_perf) / D*. Calibration errors are
+means over the five levels weighted by D* at each level (weights D*_k / sum D*; a negative D* gets weight 0): under the
+proposition every error is 0 whatever the weights, and the weights keep a level whose credits are near zero (a ratio of
+two small numbers) from dominating. Every contrast is a function of these per-population quantities, averaged with equal
+weight over the five populations. 95% intervals and one-sided p from 10,000 crossed bootstrap replicates (seeds and
+patients resampled independently within each population; every functional recomputed per replicate). Guard: every
+population's point estimate above 0; a test passes only if it is rejected AND its guard holds. The tolerances and the
+order were set from the rehearsal (validation patients) before the freeze and are disclosed below.
+V0 (least-squares positive control): 0.10 - weighted mean of (|r_own - lambda| + |r_perf - lambda|) / 2 > 0,
+   least-squares consumers and score.
+V1 (dose response, the paper's consumer, log-loss): the least-squares slope of r_own on lambda across the five levels
+   minus 0.5 > 0, that is, at least half the proposition's slope of 1.
+V2 (lower bound calibrated): 0.10 - weighted mean of |r_own - lambda| > 0 (log-loss).
+V3 (upper bound calibrated): 0.10 - weighted mean of |r_perf - lambda| > 0 (log-loss).
+V4 (geometric mean recovers D*): log(1 + 0.25) - weighted mean of |log(sqrt(C_own C_perf) / D*)| > 0 (log-loss): the
+   geometric mean of the two textbook-style credits is within a factor (1 + 0.25) of the value of perfect annotation.
+Readings (no threshold): r_own, r_perf, the geometric-mean ratio and the three credits at every level in log-loss,
+least-squares score and accuracy; D* at each level relative to its value at lambda = 0.15 (the proposition: proportional
+to 1 - lambda); slopes and intercepts of r_own and r_perf on lambda; the realized reliability; the coefficient-norm ratio
+of f_0 to f_j (the proposition: lambda); the share of (population, level) cells with a ratio above 1 (an ordering
+violation, possible only by estimation error).
+
+## Rehearsal results (VALIDATION rows per population: {'icbhi': 122, 'hflung': 2081, 'sprsound': 427, 'mitdb': 420, 'svdb': 960}; VALIDATION patients: {'icbhi': 20, 'hflung': 35, 'sprsound': 47, 'mitdb': 7, 'svdb': 16}; seeds {'icbhi': [42, 123, 456], 'hflung': [42, 123, 456], 'sprsound': [42, 123, 456], 'mitdb': [42, 123, 456], 'svdb': [42, 123, 456]}; seeds and patients resampled, crossed, 4,000 replicates; every rehearsal file was produced by run_p19.py exactly as hashed below; the tolerances, the test order and this text were completed after reading it)
+V0 (tolerance 0.10): +0.0670 [+0.0490, +0.0787], one-sided p 0.0002 (icbhi +0.0795, hflung +0.0763, sprsound +0.0257, mitdb +0.0700, svdb +0.0837)
+V1 (tolerance 0.50): +0.8496 [+0.7876, +0.9882], one-sided p 0.0002 (icbhi +0.9007, hflung +0.5720, sprsound +0.9621, mitdb +0.7904, svdb +1.0227)
+V4 (tolerance 0.25): +0.1108 [+0.0594, +0.1233], one-sided p 0.0002 (icbhi +0.1060, hflung +0.0910, sprsound +0.1121, mitdb +0.1619, svdb +0.0830)
+V2 (tolerance 0.10): -0.0635 [-0.0804, -0.0464], one-sided p 1.0000 (icbhi -0.0675, hflung -0.0409, sprsound -0.0923, mitdb -0.0629, svdb -0.0538)
+V3 (tolerance 0.10): -0.0445 [-0.0722, -0.0221], one-sided p 1.0000 (icbhi -0.0749, hflung +0.0127, sprsound -0.1048, mitdb -0.0026, svdb -0.0530)
+Log-loss (the paper consumer), r_own by level: lambda 0.15: +0.228 [+0.207, +0.250] (icbhi +0.2263, hflung +0.2113, sprsound +0.2620, mitdb +0.2528, svdb +0.1867); lambda 0.30: +0.474 [+0.439, +0.503] (icbhi +0.4701, hflung +0.4373, sprsound +0.5317, mitdb +0.4597, svdb +0.4722); lambda 0.50: +0.820 [+0.797, +0.838] (icbhi +0.8356, hflung +0.8024, sprsound +0.8486, mitdb +0.7542, svdb +0.8579); lambda 0.70: +1.021 [+0.996, +1.045] (icbhi +1.0263, hflung +0.9580, sprsound +1.0956, mitdb +0.9933, svdb +1.0307); lambda 0.85: +1.169 [+1.124, +1.278] (icbhi +1.2091, hflung +0.9092, sprsound +1.2974, mitdb +1.1461, svdb +1.2814).
+Log-loss (the paper consumer), r_perf by level: lambda 0.15: +0.291 [+0.269, +0.315] (icbhi +0.3219, hflung +0.2469, sprsound +0.3583, mitdb +0.2378, svdb +0.2916); lambda 0.30: +0.450 [+0.411, +0.497] (icbhi +0.4930, hflung +0.3710, sprsound +0.5314, mitdb +0.3961, svdb +0.4598); lambda 0.50: +0.625 [+0.586, +0.674] (icbhi +0.6742, hflung +0.4785, sprsound +0.6516, mitdb +0.6520, svdb +0.6679); lambda 0.70: +0.653 [+0.610, +0.706] (icbhi +0.7717, hflung +0.5112, sprsound +0.6131, mitdb +0.7762, svdb +0.5915); lambda 0.85: +0.559 [+0.504, +0.593] (icbhi +0.5833, hflung +0.5516, sprsound +0.5909, mitdb +0.6804, svdb +0.3871).
+Log-loss (the paper consumer), gm by level: lambda 0.15: +0.890 [+0.830, +0.959] (icbhi +0.8383, hflung +0.9252, sprsound +0.8551, mitdb +1.0310, svdb +0.8001); lambda 0.30: +1.031 [+0.960, +1.100] (icbhi +0.9765, hflung +1.0857, sprsound +1.0002, mitdb +1.0773, svdb +1.0133); lambda 0.50: +1.152 [+1.099, +1.203] (icbhi +1.1133, hflung +1.2949, sprsound +1.1412, mitdb +1.0755, svdb +1.1334); lambda 0.70: +1.262 [+1.204, +1.320] (icbhi +1.1532, hflung +1.3690, sprsound +1.3368, mitdb +1.1313, svdb +1.3200); lambda 0.85: +1.465 [+1.397, +1.627] (icbhi +1.4397, hflung +1.2839, sprsound +1.4818, mitdb +1.2978, svdb +1.8195).
+Log-loss (the paper consumer), dstar by level: lambda 0.15: +0.964 [+0.902, +1.025] (icbhi +1.1662, hflung +0.9683, sprsound +0.7818, mitdb +0.7578, svdb +1.1456); lambda 0.30: +0.680 [+0.635, +0.726] (icbhi +0.8232, hflung +0.6921, sprsound +0.4762, mitdb +0.5377, svdb +0.8730); lambda 0.50: +0.366 [+0.337, +0.395] (icbhi +0.4498, hflung +0.4062, sprsound +0.1929, mitdb +0.3179, svdb +0.4608); lambda 0.70: +0.114 [+0.100, +0.127] (icbhi +0.1386, hflung +0.1598, sprsound +0.0504, mitdb +0.1099, svdb +0.1105); lambda 0.85: +0.031 [+0.023, +0.038] (icbhi +0.0348, hflung +0.0590, sprsound +0.0146, mitdb +0.0289, svdb +0.0164).
+Log-loss (the paper consumer), slopes, intercepts, errors: slope_own +1.3496 [+1.2876, +1.4882] (icbhi +1.4007, hflung +1.0720, sprsound +1.4621, mitdb +1.2904, svdb +1.5227); icpt_own +0.0674 [+0.0151, +0.0960] (icbhi +0.0531, hflung +0.1276, sprsound +0.0760, mitdb +0.0760, svdb +0.0044); slope_perf +0.4125 [+0.3337, +0.4645] (icbhi +0.4530, hflung +0.4145, sprsound +0.3007, mitdb +0.7106, svdb +0.1839); icpt_perf +0.3093 [+0.2734, +0.3573] (icbhi +0.3423, hflung +0.2246, sprsound +0.3987, mitdb +0.1932, svdb +0.3876); err_own +0.1635 [+0.1464, +0.1804] (icbhi +0.1675, hflung +0.1409, sprsound +0.1923, mitdb +0.1629, svdb +0.1538); err_perf +0.1445 [+0.1221, +0.1722] (icbhi +0.1749, hflung +0.0873, sprsound +0.2048, mitdb +0.1026, svdb +0.1530); err_gm +0.1123 [+0.0999, +0.1638] (icbhi +0.1171, hflung +0.1322, sprsound +0.1110, mitdb +0.0613, svdb +0.1401); viol +0.2800 [+0.2800, +0.4000] (icbhi +0.4000, hflung +0.0000, sprsound +0.4000, mitdb +0.2000, svdb +0.4000).
+Least squares, r_own by level: lambda 0.15: +0.149 [+0.134, +0.167] (icbhi +0.1730, hflung +0.1483, sprsound +0.1136, mitdb +0.1817, svdb +0.1290); lambda 0.30: +0.272 [+0.245, +0.298] (icbhi +0.2883, hflung +0.2604, sprsound +0.2136, mitdb +0.3238, svdb +0.2723); lambda 0.50: +0.465 [+0.438, +0.495] (icbhi +0.4628, hflung +0.4623, sprsound +0.3840, mitdb +0.5401, svdb +0.4762); lambda 0.70: +0.673 [+0.647, +0.700] (icbhi +0.7029, hflung +0.6538, sprsound +0.5892, mitdb +0.7301, svdb +0.6868); lambda 0.85: +0.824 [+0.802, +0.846] (icbhi +0.8250, hflung +0.8066, sprsound +0.7644, mitdb +0.8848, svdb +0.8385).
+Least squares, r_perf by level: lambda 0.15: +0.160 [+0.146, +0.173] (icbhi +0.1582, hflung +0.1598, sprsound +0.1972, mitdb +0.1285, svdb +0.1564); lambda 0.30: +0.314 [+0.289, +0.337] (icbhi +0.3169, hflung +0.3132, sprsound +0.3684, mitdb +0.2610, svdb +0.3103); lambda 0.50: +0.537 [+0.504, +0.569] (icbhi +0.5527, hflung +0.5312, sprsound +0.6115, mitdb +0.4645, svdb +0.5239); lambda 0.70: +0.719 [+0.686, +0.751] (icbhi +0.7064, hflung +0.7360, sprsound +0.7806, mitdb +0.6729, svdb +0.6977); lambda 0.85: +0.869 [+0.839, +0.902] (icbhi +0.8124, hflung +0.8956, sprsound +0.9326, mitdb +0.8443, svdb +0.8592).
+Least squares, gm by level: lambda 0.15: +0.973 [+0.904, +1.059] (icbhi +1.0456, hflung +0.9634, sprsound +0.7591, mitdb +1.1892, svdb +0.9080); lambda 0.30: +0.936 [+0.872, +1.008] (icbhi +0.9538, hflung +0.9118, sprsound +0.7615, mitdb +1.1138, svdb +0.9369); lambda 0.50: +0.934 [+0.892, +0.987] (icbhi +0.9150, hflung +0.9329, sprsound +0.7924, mitdb +1.0782, svdb +0.9534); lambda 0.70: +0.968 [+0.935, +1.008] (icbhi +0.9975, hflung +0.9425, sprsound +0.8688, mitdb +1.0416, svdb +0.9921); lambda 0.85: +0.975 [+0.947, +1.002] (icbhi +1.0077, hflung +0.9490, sprsound +0.9053, mitdb +1.0237, svdb +0.9879).
+Least squares, dstar by level: lambda 0.15: +0.565 [+0.528, +0.601] (icbhi +0.6688, hflung +0.5667, sprsound +0.4745, mitdb +0.4683, svdb +0.6466); lambda 0.30: +0.454 [+0.426, +0.480] (icbhi +0.5319, hflung +0.4516, sprsound +0.3783, mitdb +0.3759, svdb +0.5331); lambda 0.50: +0.326 [+0.309, +0.342] (icbhi +0.3649, hflung +0.3282, sprsound +0.2660, mitdb +0.2883, svdb +0.3805); lambda 0.70: +0.195 [+0.187, +0.204] (icbhi +0.2297, hflung +0.1933, sprsound +0.1469, mitdb +0.1779, svdb +0.2291); lambda 0.85: +0.098 [+0.094, +0.103] (icbhi +0.1157, hflung +0.0993, sprsound +0.0702, mitdb +0.0945, svdb +0.1122).
+Least squares, slopes, intercepts, errors: slope_own +0.9733 [+0.9443, +1.0018] (icbhi +0.9573, hflung +0.9509, sprsound +0.9319, mitdb +1.0072, svdb +1.0192); icpt_own -0.0102 [-0.0286, +0.0099] (icbhi +0.0117, hflung -0.0092, sprsound -0.0530, mitdb +0.0284, svdb -0.0290); slope_perf +1.0124 [+0.9831, +1.0436] (icbhi +0.9442, hflung +1.0526, sprsound +1.0457, mitdb +1.0245, svdb +0.9952); icpt_perf +0.0134 [-0.0059, +0.0311] (icbhi +0.0372, hflung +0.0009, sprsound +0.0552, mitdb -0.0380, svdb +0.0119); err_own +0.0356 [+0.0237, +0.0528] (icbhi +0.0203, hflung +0.0271, sprsound +0.0772, mitdb +0.0313, svdb +0.0219); err_perf +0.0304 [+0.0178, +0.0514] (icbhi +0.0207, hflung +0.0203, sprsound +0.0715, mitdb +0.0287, svdb +0.0107); err_gm +0.1044 [+0.0600, +0.1612] (icbhi +0.0465, hflung +0.0624, sprsound +0.2421, mitdb +0.1088, svdb +0.0623); viol +0.0000 [+0.0000, +0.0400] (icbhi +0.0000, hflung +0.0000, sprsound +0.0000, mitdb +0.0000, svdb +0.0000).
+Accuracy, r_own by level: lambda 0.15: +0.446 [+0.373, +0.524] (icbhi +0.5419, hflung -0.0467, sprsound -0.1567, mitdb +0.8921, svdb +1.0000); lambda 0.30: +0.941 [+0.825, +1.000] (icbhi +1.0000, hflung +1.0000, sprsound +0.7031, mitdb +1.0000, svdb +1.0000); lambda 0.50: +1.000 [+1.000, +1.000] (icbhi +1.0000, hflung +1.0000, sprsound +1.0000, mitdb +1.0000, svdb +1.0000); lambda 0.70: +1.000 [+1.000, +1.000] (icbhi +1.0000, hflung +1.0000, sprsound +1.0000, mitdb +1.0000, svdb +1.0000); lambda 0.85: +1.000 [+0.600, +1.000] (icbhi +1.0000, hflung +1.0000, sprsound +1.0000, mitdb +1.0000, svdb +1.0000).
+Accuracy, r_perf by level: lambda 0.15: +0.891 [+0.824, +0.955] (icbhi +0.9854, hflung +0.9266, sprsound +0.8154, mitdb +0.7329, svdb +0.9960); lambda 0.30: +0.840 [+0.768, +0.912] (icbhi +0.8662, hflung +0.8075, sprsound +0.7926, mitdb +0.7853, svdb +0.9469); lambda 0.50: +0.776 [+0.701, +0.856] (icbhi +0.8571, hflung +0.6587, sprsound +0.7388, mitdb +0.7962, svdb +0.8270); lambda 0.70: +0.624 [+0.495, +1.113] (icbhi +0.5556, hflung +0.3910, sprsound +0.8846, mitdb +0.7460, svdb +0.5440); lambda 0.85: +0.483 [+0.192, +0.673] (icbhi +0.3333, hflung +0.1606, sprsound +1.0000, mitdb +0.6429, svdb +0.2800).
+Accuracy, gm by level: lambda 0.15: +0.569 [+0.521, +0.680] (icbhi +0.7415, hflung +0.0000, sprsound +0.0000, mitdb +1.1033, svdb +1.0020); lambda 0.30: +1.057 [+0.940, +1.134] (icbhi +1.0745, hflung +1.1128, sprsound +0.9419, mitdb +1.1284, svdb +1.0276); lambda 0.50: +1.139 [+1.091, +1.206] (icbhi +1.0801, hflung +1.2321, sprsound +1.1634, mitdb +1.1207, svdb +1.0996); lambda 0.70: +1.304 [+1.167, +1.490] (icbhi +1.3416, hflung +1.5992, sprsound +1.0632, mitdb +1.1578, svdb +1.3558); lambda 0.85: +1.673 [+0.985, +2.014] (icbhi +1.7321, hflung +2.4950, sprsound +1.0000, mitdb +1.2472, svdb +1.8898).
+Accuracy, dstar by level: lambda 0.15: +0.437 [+0.402, +0.472] (icbhi +0.5546, hflung +0.4728, sprsound +0.3138, mitdb +0.3310, svdb +0.5149); lambda 0.30: +0.286 [+0.260, +0.311] (icbhi +0.3361, hflung +0.3058, sprsound +0.1998, mitdb +0.2294, svdb +0.3594); lambda 0.50: +0.151 [+0.135, +0.166] (icbhi +0.1967, hflung +0.1732, sprsound +0.0773, mitdb +0.1333, svdb +0.1743); lambda 0.70: +0.036 [+0.029, +0.043] (icbhi +0.0410, hflung +0.0489, sprsound +0.0180, mitdb +0.0373, svdb +0.0365); lambda 0.85: +0.004 [+0.002, +0.007] (icbhi +0.0027, hflung +0.0064, sprsound +0.0031, mitdb +0.0071, svdb +0.0024).
+Accuracy, slopes, intercepts, errors: slope_own +0.6330 [+0.1596, +0.7065] (icbhi +0.4934, hflung +1.1273, sprsound +1.4284, mitdb +0.1162, svdb +0.0000); icpt_own +0.5608 [+0.5057, +0.7306] (icbhi +0.6617, hflung +0.2270, sprsound -0.0049, mitdb +0.9203, svdb +1.0000); slope_perf -0.5718 [-0.8637, -0.2484] (icbhi -0.8934, hflung -1.0811, sprsound +0.2554, mitdb -0.1211, svdb -1.0190); icpt_perf +1.0088 [+0.8973, +1.1259] (icbhi +1.1662, hflung +1.1295, sprsound +0.7186, mitdb +0.8012, svdb +1.2283); err_own +0.5296 [+0.4857, +0.5679] (icbhi +0.4983, hflung +0.4064, sprsound +0.3616, mitdb +0.6572, svdb +0.7243); err_perf +0.5787 [+0.5227, +0.6437] (icbhi +0.6465, hflung +0.5654, sprsound +0.5384, mitdb +0.4700, svdb +0.6733); err_gm +2.8100 [+1.5127, +2.9329] (icbhi +0.1933, hflung +6.5839, sprsound +7.1244, mitdb +0.1117, svdb +0.0368); viol +0.0000 [+0.0000, +0.1600] (icbhi +0.0000, hflung +0.0000, sprsound +0.0000, mitdb +0.0000, svdb +0.0000).
+icbhi: realized reliability by level 0.154 0.314 0.510 0.727 0.836; coefficient-norm ratio f0/fj (logistic) 0.21 0.49 0.86 1.11 1.09, (least squares) 0.15 0.29 0.49 0.70 0.84.
+hflung: realized reliability by level 0.149 0.301 0.506 0.698 0.851; coefficient-norm ratio f0/fj (logistic) 0.16 0.34 0.64 0.92 1.04, (least squares) 0.15 0.30 0.50 0.70 0.85.
+sprsound: realized reliability by level 0.141 0.278 0.475 0.685 0.835; coefficient-norm ratio f0/fj (logistic) 0.43 0.78 1.06 1.15 1.08, (least squares) 0.15 0.29 0.47 0.68 0.83.
+mitdb: realized reliability by level 0.157 0.314 0.521 0.714 0.863; coefficient-norm ratio f0/fj (logistic) 0.33 0.66 0.96 1.14 1.13, (least squares) 0.15 0.31 0.51 0.71 0.86.
+svdb: realized reliability by level 0.149 0.296 0.503 0.700 0.852; coefficient-norm ratio f0/fj (logistic) 0.15 0.36 0.78 1.24 1.20, (least squares) 0.15 0.29 0.50 0.70 0.85.
+
+## Honest outcome statements, written in advance
+V0 pass: the apparatus reproduces the proposition where it is exact. Not rejected: the machinery (finite samples, the
+   crossed bootstrap, the covariance-matched noise) does not reproduce a known identity; nothing further in Part 19 is
+   interpreted and the paper says so.
+V1 pass: the textbook credit's share of the true value rises with reliability, as the dilution result says. Not rejected:
+   the paper's dilution sentence loses its empirical support in the paper's own consumer and is stated for the
+   least-squares case only.
+V2 / V3 pass: the paper says the lower (upper) bound's bias is the step's unreliability to within the stated tolerance for
+   its consumers. Not rejected (or not tested): the paper reports the measured curve and says the bias has the predicted
+   direction but not the predicted size, naming the direction of the departure.
+V4 pass: the geometric mean of the two textbook-style credits recovers the value of perfect annotation to within the
+   stated factor; the paper offers it as an estimate of D* when a matched consumer cannot be trained. Not rejected (or
+   not tested): the paper reports the measured ratio and does not offer the estimate.
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing population named.
+Incomplete run: nothing is scored and the paper says so.
+
+## Disclosures
+1. Part 19 was designed on 2026-10-17 after Parts 1 to 18 were read, specifically to measure the size of the effect the
+   dilution result predicts. The step output is constructed, so a pass shows that the result holds for the paper's
+   consumer class on real annotation and label distributions, not that real step errors are additive Gaussian noise.
+2. Reliability is set by construction; the paper's real steps have unknown reliability (post hoc, the credit ratios of
+   Parts 13 and 15 ranged from 0.07 to 1.00).
+3. In every population the record label is (nearly) a deterministic function of the annotated presence, so the clean
+   consumer is near-perfect; the departure of the logistic consumer from the linear picture may be larger or smaller when
+   the label carries noise of its own. The paper says so.
+4. A one-seed smoke test on ICBHI's validation rows (seed 42) was read before the rehearsal; it showed that the logistic
+   consumer's D* in log-loss falls faster than 1 - lambda (0.038 nats at lambda = 0.85 against 1.17 at 0.15), which is
+   why the calibration errors are weighted by D* rather than averaged plainly. The weighting was fixed before the
+   rehearsal was run and before any other population or seed was read.
+5. The tolerances and the test order were set from the rehearsal (validation patients) before the freeze, with the
+   headroom visible in the rehearsal block. Before the rehearsal the draft had DELTA_LS = 0.05 and V1 as "slope > 0";
+   after it DELTA_LS became 0.10 (the exact case missed 0.05 in SPRSound's validation rows, 0.075 against a pooled 0.033,
+   with 47 validation patients) and V1 gained the floor 0.5 (a slope of 1.35 was seen; a test of "> 0" would have been
+   empty). DELTA_OWN, DELTA_PERF and GAMMA are the draft's values.
+6. In the rehearsal the logistic consumer missed the calibration tolerances by a wide margin (D*-weighted errors 0.16 and
+   0.14 against 0.10): its textbook share rose with reliability at slope 1.35 rather than 1 and reached 1 near
+   lambda = 0.7, and its over-credit ratio flattened above 0.5. V2 and V3 are kept as pre-registered tests at the draft
+   tolerance, are expected to fail on the outcome patients, and will be reported as failures with the measured curves;
+   the tolerance was not loosened to make them pass. The order (V0, V1, V4, V2, V3) puts the tests the rehearsal
+   supported first, as in Parts 12 to 18.
+7. The outcome patients of the five populations were read before for other quantities (Parts 12 to 18), never for
+   these; the Part 19 validation and outcome splits are new hashes, so some Part 19 outcome patients were earlier parts'
+   validation patients and vice versa.
+
+## Analysis plan
+p19_run.sh runs run_p19.py cf for every population with seeds 42, 123, 456, 789, 1234 on this machine (CPU); refused
+unless frozen (code hash, constants sha256, artifact fingerprint of the five annotation files), PV3_TEST=1, the frozen
+seeds and levels, no SCORED marker and no STARTED marker (crash fix only under PV3_CRASHFIX=1). Then score_part19.py
+once (one-read marker with sha256 manifest; refuses if any file is missing, wrongly stamped, run at other levels, or has
+wrong keys), then make_part19_tables.py.
+Part-19 hash: b0ace1a151ad
+Constants sha256: 34f3098a81cbed1efcc6e4c9986e6c1ba24be21acc44542b3f04b524f24154d2
+Artifact fingerprint: a4cfde850c0a
+
+## Log
+2026-10-17 (local session): design written 23:10-23:50; annotation files extracted on the GPU box through the frozen
+   loaders (extract_part19_data.py, 23:34) and copied here; runner, gate and scorer written; ICBHI seed-42 smoke test
+   23:48 (disclosure 4); rehearsal launched 23:55 on validation patients (seeds 42, 123, 456), read 2026-10-18 00:05;
+   tolerances, the V1 floor and the order set (disclosures 5 and 6); frozen below.
+2026-10-17 23:51 -0400 (local session): Part 19 FROZEN; p19_run.sh launched after this commit.
+2026-10-17 23:52 -0400 (local session): p19_run.sh launched on this machine after the freeze commit (gate passed: hash b0ace1a151ad, constants 34f3098a81cb, artifacts a4cfde850c0a). Correction to the log entry above: the smoke test ran 23:46, the rehearsal 23:48-23:50 and was read 23:50; the times 23:55 and 00:05 were written in advance and are wrong.
+2026-10-17 23:58 -0400 (local session): p19_run.sh finished 23:53 (P19_DONE CF for the five populations; 125 out and 125 dev files). score_part19.py run ONCE (p19_score.sh; gate passed; SCORED.marker with sha256 manifest of the 250 files). Results in test order: V0 +0.092 [+0.083, +0.092] pass (least-squares errors 0.009 and 0.008 against the 0.10 tolerance; ratios 0.148/0.292/0.487/0.686/0.835 and 0.151/0.302/0.505/0.708/0.856 at lambda 0.15/0.30/0.50/0.70/0.85; geometric mean 0.98-0.99); V1 +0.830 [+0.796, +0.884] pass (slope of the textbook share on reliability 1.33 [1.30, 1.38], every population above 0.96); V4 +0.108 [+0.089, +0.116] pass (D*-weighted geometric-mean error 0.116 nats-log, a factor 1.12, against log 1.25 = 0.223; level by level 0.87, 1.05, 1.13, 1.23, 1.43); V2 -0.067 [-0.075, -0.061] not rejected (textbook share 0.22/0.49/0.81/1.00/1.17: weighted error 0.167 against 0.10; every population missed); V3 not tested (reading -0.047: over-credit ratio 0.29/0.46/0.64/0.67/0.59, weighted error 0.147). D* of the logistic consumer fell to 0.73, 0.39, 0.13 and 0.03 of its lambda = 0.15 value (least squares: 0.83, 0.59, 0.35, 0.18, the linear 1 - lambda). The frozen make_part19_tables.py stops on the dstar_rel reading (added to the scorer before the freeze, after the tables script); make_part19_paper.py (not frozen) feeds it the summary without that reading and appends the dstar_rel macros. Part 19 scorecard 3/5; all parts 60/97.

@@ -1,0 +1,113 @@
+# Part 17 (FROZEN 2026-10-16 08:22 -0400): A dose-response positive control for the matched credit in ECG. When the detection step, not findings, is the bottleneck, does the matched credit name it, does choosing by it beat always re-annotating (or correcting) findings, does the bracket hold for the detection step, and is the safe training rule never worse than the status quo?
+
+## Why this part
+In every setting of Parts 12, 13 and 15 the step worth re-annotating was findings, so the matched credit was never shown to
+beat the simple rule "always re-annotate findings" (Part 12 post hoc: both right in 84% of adult-to-child files), and the
+one positive control (Part 13, M6: a lung segmenter weakened by keeping 10% of its units) failed. Part 17 builds a state
+in which detection is the bottleneck by construction and asks whether the matched credit, computed on development
+patients, names it, and whether its choice then beats always re-annotating findings on held-out patients. It also tests
+the lemma's bracket for the DETECTION step in log-loss (Parts 13 and 15 tested it for the findings step only).
+
+## Design (run_ecg17.py; Part 15's pipeline, data, splits, source and target models)
+Directions mit2sv and sv2mit; seeds 42, 123, 456, 789, 1234; five target outer groups (Part 15's hash salts: the same
+FIT, DEV and OUT patients as Part 15, scored here for a new quantity). Source detector and classifier trained on all
+source windows (Part 15's seeds); target detector and classifier trained on all FIT_g patients (Part 15's cross-fitted
+models, all-patients fraction). Weak state: the source detector's detected beats are kept only if
+md5('part17weak_<target row>_<sample>') mod 100 < KEEP (fixed, independent of the seed; no beat is added or moved).
+Options S in {src, weak, 1}, L in {src, 1}; consumers and substitutions as Part 15 (f0 fitted on each pair's own
+cross-fitted presence; 10 = annotated beats with L's probabilities; 01 = annotated classes on S's detected beats; 01r and
+10r refit on the substituted presence; 01r_own and 10r_own those refits read on the pair's own presence). Class
+probabilities saved at every (S, src) pair.
+At the weak state (S weak, L src): the detection corner is (S 1, L src) (the weak detector replaced by the target-trained
+detector); the findings corner is (S weak, L 1) (the source classifier replaced by the target-trained classifier).
+Matched rule (on DEV): detection if acc(v10r) > acc(v01r) at the weak state, ties to findings. Textbook rule: v10 vs v01.
+
+## Keep rates and the primary state (DISCLOSED CHANGE after the rehearsal)
+All four keep rates (50, 30, 20, 10) are run and every contrast is reported at each (dose-response readings). The tests
+use one primary rate. The rule written BEFORE the rehearsal was read was: the largest keep rate at which re-annotating
+detection realized more than re-annotating findings in every (direction, seed) on validation patients. It selects 50.
+The rehearsal then showed that at 50 (and 30) detection's matched D* was BELOW findings' in every (direction, seed) of
+MIT-BIH to SVDB: the matched credit, which prices PERFECT annotation, named findings although re-annotating detection
+paid more (a learnability gap: perfect beat labels on half the beats are informative, but a retrained classifier cannot
+supply them because the missing beats corrupt its RR features; Part 15 showed the same gap from SVDB to MIT-BIH). A
+positive control for the matched credit needs a state where detection is the better step both for use-time correction
+(D*) and for annotation (realized gain), so the primary rate is the LARGEST keep rate meeting both in every (direction,
+seed) on validation. This rule was set after reading the rehearsal and is disclosed as such; at 50 and 30 the matched
+credit's annotation choice is reported as a pre-declared reading and the paper states the learnability limit.
+Primary: KEEP = 20 (the largest rehearsed keep rate at which detection was the better step both in matched D* and in realized annotation gain in every (direction, seed); the rule written before the rehearsal selected 50).
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order KL, KH, K1, S1, U1: each is tested only if the previous one rejected)
+Statistic (Part 15's): per (direction, seed, group) file, the mean over outcome windows of the per-window contrast; T =
+equal-weight mean of file means within a direction, then over the two directions. 95% intervals and one-sided p from
+10,000 crossed bootstrap replicates (seeds and patients resampled independently within each direction). Guard: every
+direction's point estimate on the hypothesised side (above -margin for non-inferiority); a test passes only if it is
+rejected AND its guard holds.
+KL (lemma (b), detection step, log-loss): nll(v10) - nll(v10r) > -0.02 nats at the primary weak state (D* - C_own).
+KH (lemma (a), detection step, log-loss): nll(v10r_own) - nll(v00) > -0.02 nats at the primary weak state (C_perf - D*).
+K1 (annotation, positive control): acc(corner of the matched choice) - acc(findings corner) > 0 at the primary weak
+   state: re-annotating the step the matched credit names (by real retraining) against always re-annotating findings.
+S1 (safe training): on DEV keep the matched consumer if its accuracy is at least the status-quo consumer's (fitted on
+   annotated beats, read on the pipeline's own output), else the status quo; that choice minus the status quo, per window,
+   averaged over the four weak states: > -0.02 (non-inferiority).
+U1 (use-time correction): correcting the step the matched credit names on DEV (read with the matched consumer, v10r or
+   v01r) minus always correcting findings (v01r): > 0 at the primary weak state.
+Readings (no threshold): at every keep rate, K1, U1 and K2 (matched minus textbook choice; in the rehearsal the two rules
+agreed at the primary rate, so K2 is not tested) and accuracy at the source and weak states; realized gains of re-annotating detection and findings at
+the weak state; textbook, matched and annotation-trained credits of both steps; matched choice minus the other corner;
+textbook choice minus findings; matched-training gain (acc(v00) - acc(v10r_own)); abnormal-window recall at the weak state
+and both corners; each rule's decision shares; detection F1 and beats per window per detector.
+
+## Rehearsal results at KEEP = 20 (VALIDATION rows: {'mit2sv': 1080, 'sv2mit': 600} windows per direction; seeds {'mit2sv': [42, 123, 456], 'sv2mit': [42, 123, 456]}; seeds and patients resampled, crossed; decisions and outcomes both on the validation rows, so decision statistics are optimistic; every rehearsal file was produced by run_ecg17.py and its imports exactly as hashed below except for the scoring and freeze scripts, which were completed after reading it)
+KL: +0.3003 [+0.1477, +0.4509], one-sided p 0.0005 (margin 0.02; mit2sv +0.2366, sv2mit +0.3639)
+KH: +1.1478 [+0.7985, +1.5681], one-sided p 0.0002 (margin 0.02; mit2sv +0.5078, sv2mit +1.7877)
+K1: +0.1411 [+0.0739, +0.2151], one-sided p 0.0002 (margin 0.00; mit2sv +0.2022, sv2mit +0.0800)
+S1: +0.3137 [+0.1904, +0.4405], one-sided p 0.0002 (margin 0.02; mit2sv +0.1211, sv2mit +0.5063)
+U1: +0.0630 [-0.0116, +0.1311], one-sided p 0.0462 (margin 0.00; mit2sv +0.0454, sv2mit +0.0806)
+Keep 50 readings: acc_weak +0.6461 [+0.5542, +0.7296] (mit2sv +0.5034, sv2mit +0.7889); gain_seg +0.0600 [-0.0171, +0.1253] (mit2sv +0.1728, sv2mit -0.0528); gain_lab -0.0478 [-0.1417, +0.0302] (mit2sv -0.0012, sv2mit -0.0944); credit_seg -0.0623 [-0.1731, +0.0248] (mit2sv +0.0343, sv2mit -0.1589); credit_lab -0.0521 [-0.1548, +0.0405] (mit2sv +0.1164, sv2mit -0.2206); dstar_seg +0.1214 [+0.0715, +0.1715] (mit2sv +0.1923, sv2mit +0.0506); dstar_lab +0.2095 [+0.1616, +0.2650] (mit2sv +0.3284, sv2mit +0.0906); cperf_seg +0.4598 [+0.3225, +0.5980] (mit2sv +0.3346, sv2mit +0.5850); U1 +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); K1 +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); K2 -0.0208 [-0.0933, +0.0561] (mit2sv +0.0000, sv2mit -0.0417); textbook_minus_findings +0.0208 [-0.0631, +0.0945] (mit2sv +0.0000, sv2mit +0.0417); matched_train_gain +0.3384 [+0.1831, +0.4875] (mit2sv +0.1423, sv2mit +0.5344); safe_minus_sq +0.3384 [+0.1950, +0.4746] (mit2sv +0.1423, sv2mit +0.5344); safe_minus_matched +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); KL +0.2626 [+0.1183, +0.4343] (mit2sv +0.0856, sv2mit +0.4395); KH +0.5259 [+0.3420, +0.7112] (mit2sv +0.2646, sv2mit +0.7873).
+Keep 50 decisions: mit2sv|matched detection 0.00 right (annotation) 0.00 right (correction) 1.00; mit2sv|textbook detection 0.00 right (annotation) 0.00 right (correction) 1.00; sv2mit|matched detection 0.00 right (annotation) 0.00 right (correction) 1.00; sv2mit|textbook detection 1.00 right (annotation) 1.00 right (correction) 0.00.
+Keep 30 readings: acc_weak +0.6063 [+0.5104, +0.6923] (mit2sv +0.4725, sv2mit +0.7400); gain_seg +0.0999 [+0.0368, +0.1608] (mit2sv +0.2037, sv2mit -0.0039); gain_lab -0.0223 [-0.0910, +0.0424] (mit2sv +0.0364, sv2mit -0.0811); credit_seg -0.0185 [-0.1103, +0.0666] (mit2sv +0.0790, sv2mit -0.1161); credit_lab -0.0434 [-0.1214, +0.0214] (mit2sv +0.0849, sv2mit -0.1717); dstar_seg +0.1613 [+0.0901, +0.2252] (mit2sv +0.2231, sv2mit +0.0994); dstar_lab +0.1543 [+0.1129, +0.1932] (mit2sv +0.2469, sv2mit +0.0617); cperf_seg +0.5130 [+0.3872, +0.6349] (mit2sv +0.3704, sv2mit +0.6556); U1 +0.0189 [-0.0028, +0.0542] (mit2sv +0.0000, sv2mit +0.0378); K1 +0.0214 [-0.0250, +0.0806] (mit2sv +0.0000, sv2mit +0.0428); K2 -0.0470 [-0.1242, +0.0000] (mit2sv -0.0596, sv2mit -0.0344); textbook_minus_findings +0.0684 [-0.0046, +0.1494] (mit2sv +0.0596, sv2mit +0.0772); matched_train_gain +0.3517 [+0.2135, +0.4931] (mit2sv +0.1472, sv2mit +0.5561); safe_minus_sq +0.3517 [+0.2097, +0.4907] (mit2sv +0.1472, sv2mit +0.5561); safe_minus_matched +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); KL +0.3563 [+0.1606, +0.6000] (mit2sv +0.1362, sv2mit +0.5765); KH +0.8476 [+0.6434, +1.0927] (mit2sv +0.3770, sv2mit +1.3182).
+Keep 30 decisions: mit2sv|matched detection 0.00 right (annotation) 0.00 right (correction) 1.00; mit2sv|textbook detection 0.33 right (annotation) 0.33 right (correction) 0.67; sv2mit|matched detection 0.67 right (annotation) 0.67 right (correction) 1.00; sv2mit|textbook detection 1.00 right (annotation) 1.00 right (correction) 0.67.
+Keep 20 readings: acc_weak +0.5681 [+0.4640, +0.6683] (mit2sv +0.4556, sv2mit +0.6806); gain_seg +0.1381 [+0.0770, +0.2040] (mit2sv +0.2207, sv2mit +0.0556); gain_lab -0.0030 [-0.0590, +0.0514] (mit2sv +0.0185, sv2mit -0.0244); credit_seg +0.0194 [-0.0611, +0.0996] (mit2sv +0.1015, sv2mit -0.0628); credit_lab -0.0246 [-0.0882, +0.0332] (mit2sv +0.0630, sv2mit -0.1122); dstar_seg +0.1995 [+0.1231, +0.2722] (mit2sv +0.2401, sv2mit +0.1589); dstar_lab +0.1365 [+0.0934, +0.1774] (mit2sv +0.1948, sv2mit +0.0783); cperf_seg +0.5405 [+0.4349, +0.6431] (mit2sv +0.3877, sv2mit +0.6933); U1 +0.0630 [-0.0075, +0.1277] (mit2sv +0.0454, sv2mit +0.0806); K1 +0.1411 [+0.0712, +0.2160] (mit2sv +0.2022, sv2mit +0.0800); K2 +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); textbook_minus_findings +0.1411 [+0.0694, +0.2172] (mit2sv +0.2022, sv2mit +0.0800); matched_train_gain +0.3410 [+0.2016, +0.4745] (mit2sv +0.1475, sv2mit +0.5344); safe_minus_sq +0.3410 [+0.2008, +0.4704] (mit2sv +0.1475, sv2mit +0.5344); safe_minus_matched +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); KL +0.3003 [+0.1433, +0.4402] (mit2sv +0.2366, sv2mit +0.3639); KH +1.1478 [+0.8265, +1.5635] (mit2sv +0.5078, sv2mit +1.7877).
+Keep 20 decisions: mit2sv|matched detection 1.00 right (annotation) 1.00 right (correction) 1.00; mit2sv|textbook detection 1.00 right (annotation) 1.00 right (correction) 1.00; sv2mit|matched detection 1.00 right (annotation) 1.00 right (correction) 1.00; sv2mit|textbook detection 1.00 right (annotation) 1.00 right (correction) 1.00.
+Keep 10 readings: acc_weak +0.5039 [+0.3868, +0.6147] (mit2sv +0.3827, sv2mit +0.6250); gain_seg +0.2023 [+0.1144, +0.2945] (mit2sv +0.2935, sv2mit +0.1111); gain_lab +0.0226 [-0.0355, +0.0827] (mit2sv +0.0525, sv2mit -0.0072); credit_seg +0.1687 [+0.0483, +0.2812] (mit2sv +0.1796, sv2mit +0.1578); credit_lab +0.0610 [+0.0094, +0.1188] (mit2sv +0.0620, sv2mit +0.0600); dstar_seg +0.2637 [+0.1667, +0.3742] (mit2sv +0.3130, sv2mit +0.2144); dstar_lab +0.1041 [+0.0506, +0.1661] (mit2sv +0.1426, sv2mit +0.0656); cperf_seg +0.4873 [+0.3989, +0.5662] (mit2sv +0.3602, sv2mit +0.6144); U1 +0.1596 [+0.0668, +0.2483] (mit2sv +0.1704, sv2mit +0.1489); K1 +0.1797 [+0.1024, +0.2662] (mit2sv +0.2410, sv2mit +0.1183); K2 +0.0000 [+0.0000, +0.0000] (mit2sv +0.0000, sv2mit +0.0000); textbook_minus_findings +0.1797 [+0.1018, +0.2645] (mit2sv +0.2410, sv2mit +0.1183); matched_train_gain +0.2236 [+0.1262, +0.3231] (mit2sv +0.0472, sv2mit +0.4000); safe_minus_sq +0.2238 [+0.1218, +0.3236] (mit2sv +0.0475, sv2mit +0.4000); safe_minus_matched +0.0002 [-0.0068, +0.0077] (mit2sv +0.0003, sv2mit +0.0000); KL +0.2532 [+0.0979, +0.3854] (mit2sv +0.2406, sv2mit +0.2658); KH +1.5902 [+1.0133, +2.2869] (mit2sv +0.9824, sv2mit +2.1980).
+Keep 10 decisions: mit2sv|matched detection 1.00 right (annotation) 1.00 right (correction) 1.00; mit2sv|textbook detection 1.00 right (annotation) 1.00 right (correction) 1.00; sv2mit|matched detection 1.00 right (annotation) 1.00 right (correction) 1.00; sv2mit|textbook detection 1.00 right (annotation) 1.00 right (correction) 1.00.
+Keep rates [50, 30, 20, 10]; detection better for annotation at [50, 30, 20, 10]; for both annotation and correction at [20, 10]; the rule written before the rehearsal selects 50; primary 20.
+
+## Honest outcome statements, written in advance
+KL, KH pass: the lemma's bracket held for the detection step in the training loss. Not rejected (or not tested): reported
+   with size; the paper's "every bound test passed" sentence is changed accordingly.
+K1 pass: when detection was the bottleneck (in both senses), the matched credit named it and choosing by it beat always
+   re-annotating findings; the rule is not a constant. Not rejected: the paper says that even with a constructed detection
+   bottleneck the matched credit was not shown to beat always re-annotating findings. In either case the paper reports that
+   at milder degradation (50, 30) the matched credit named findings although detection paid more for annotation.
+S1 pass: keeping the better consumer on development patients was not worse than the status quo. Not rejected: said.
+U1 pass: for use-time correction, the step the matched credit named beat always correcting findings. Not rejected: the
+   paper says the matched credit was not shown to choose the step to correct better than always correcting findings.
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing direction named.
+Incomplete run: nothing is scored and the paper says so.
+
+## Disclosures
+1. Part 17 was designed on 2026-10-16 after every earlier part had been read, specifically because the matched credit had
+   never been tested in a state where findings was not the step worth annotating; the weakening is constructed, so a pass
+   shows the rule can name the bottleneck, not that such bottlenecks are common.
+4. The primary keep rate was changed after the rehearsal (see above); the use-time correction test (U1) and the safe
+   training test (S1) were added after the rehearsal, and the comparison with the textbook rule (K2) became a reading
+   because the two rules agreed at the primary rate in the rehearsal. S1 was motivated by a post-hoc reading on the saved
+   runs of Parts 12, 13 and 15 (keeping the better consumer on development patients was, per direction, never worse than
+   the status quo by more than 0.004 on average).
+2. The outcome patients are Part 15's; Part 15 read them for the transferred state, not the weak state.
+3. The keep rates tried and the rule above were written before the rehearsal output was read; the test order was set from it.
+
+## Analysis plan
+p17_run.bat runs run_ecg17.py cf for mit2sv and sv2mit with seeds 42, 123, 456, 789, 1234; refused unless frozen (code
+hash, constants sha256, artifact fingerprint), PV3_TEST=1, the frozen seeds, no SCORED marker and no STARTED marker (crash
+fix only under PV3_CRASHFIX=1). Then score_part17.py once (one-read marker with sha256 manifest; refuses if any file is
+missing, wrongly stamped, run with another keep rate or has wrong keys), then make_part17_tables.py.
+Part-17 hash: 9a85ef6415ca
+Constants sha256: 8bdd7c23a87470908a4e2efaf1aad52e3eed4a9563d5ea0000ff84617c97dd87
+Artifact fingerprint: 704672533b36
+
+## Log
+2026-10-16 (local session): code written; rehearsal launched 08:10 on validation patients (keep rates 50, 30, 20, 10);
+   read about 08:20; design completed as above (primary rate, U1, S1, K2 as a reading) before the freeze.
+2026-10-16 08:22 -0400 (local session): Part 17 FROZEN; p17_run.bat launched after this commit.

@@ -1,0 +1,41 @@
+## Amendments before the freeze (2026-10-06, local session; all before any Part-3 or Part-4 test run)
+A1 (metric defect). pv3/repair.delivered used scatter_ with duplicate indices, so padding and unmatched
+   executed cycles could overwrite a correctly delivered annotated cycle (a perfect segmentation plus
+   padding scored 0.667 instead of 1.0; the GPU write order is undefined). Replaced by an order-free
+   any-match reduction; regression test tests/test_delivered_fix.py. Every delivered-findings number
+   computed before this date (Part 2 R1, R2 and the repair table; the dev census run_subst.py; the first
+   Part-3 dev run) is affected. Part 1's census (report_test.py) used an order-free loop and is not.
+A2 (pairing). The scorer cells drew candidates and perturbations from one generator, so cells with and
+   without candidates were not paired on perturbations; candidate draws now use their own generator.
+A3 (metric validity). With A1 fixed, the share of annotated findings delivered rewards over-segmentation:
+   on SPRSound validation a random candidate set (4.4 executed cycles per annotated cycle) delivered 0.365
+   against the detector's 0.273. Findings hypotheses are therefore scored on a precision-aware F1
+   (pv3/repair.delivered_prf): recall = the delivered share; precision = distinct annotated findings
+   delivered correctly / executed cycles; F1 = their harmonic mean. Recall is reported beside it.
+A4 (scoring, B4-B7 of the pre-freeze audit). M2 is reported, not scored; M1 gains an interval clause;
+   the M5 freeze rule scores only datasets whose validation point is >= +0.02.
+What was seen before the freeze, all on VALIDATION, seed 42, scorers trained on FIT: (i) the first dev run
+(defective metric, shared generator): M1 pass, M2 fail, M3 pass, M4 pass, M5 fail, SC minus ZW delivered
++0.050 / +0.002 / +0.020; (ii) the second (A1 fixed, shared generator) and (iii) the third (A1 and A2):
+SC minus ZW delivered recall +0.027 / -0.088 / +0.032 with the over-segmentation reported in A3; (iv) the
+final dev run with F1 (paper_out/method_thresholds.json) sets the M5 values below. The amendments were
+motivated by the defects and by the validity problem, not by which hypothesis passed; the dev outputs of
+runs (i)-(iii) are archived in dev_buggy_delivered/, dev_shared_gen/ and dev_recall_only/ on the GPU machine.
+
+## Confirmatory hypotheses (test splits; "CI > 0" = the whole 95% interval above 0)
+M1 (no harm). Diagnosis accuracy, SC+guard minus detector: point estimate >= -0.02 AND lower 95% bound
+>= -0.05, on ICBHI, SPRSound and CirCor. The detector chain is the fallback, so a recording without
+siblings or without disagreement cannot be harmed; harm can arise only where the sibling vote endorses a
+wrong switch, which is what M1 measures. The informative case is SPRSound.
+M2 (reported, not scored; amendment A4). SPRSound diagnosis, SC+guard minus ZW search, with its CI. It
+equals (SC+guard minus detector) plus (detector minus the re-run ZW) and replicates the Part-2 harm.
+M3 (findings gain). Findings F1, SC search minus detector (the guard never changes findings): point
+>= +0.05 with CI > 0, on every dataset.
+M4 (the gain is the audio). Findings F1, SC minus SCgeom: point > 0 with CI > 0, on every dataset.
+M5 (the new scorer beats the old one on what it delivers). Findings F1, SC minus ZW >= t_ds on each
+qualifying dataset, with CI > 0 where the validation CI lay entirely above 0.
+  Freeze rule (amendment A4, mechanical; make_method_tables.py paper_out dev writes
+  method_thresholds.json from the final dev run): a dataset qualifies if its validation point is
+  >= +0.02; then t_ds = min(0.03, floor_to_0.01(0.5 x validation point)); non-qualifying datasets are
+  reported, not scored; if none qualifies M5 is exploratory and the Part-3 total drops by one.
+  VALUES AT FREEZE: __M5_VALUES__

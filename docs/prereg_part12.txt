@@ -1,0 +1,197 @@
+# Part 12 (FROZEN 2026-10-11 00:11 -0400): Porting a pipeline across populations. Which step must be re-annotated, and does ceiling analysis know?
+
+Code (all in the frozen hash below; the list is part12_gate.HASHED): run_crosspop.py (runner: rehearsal and cf modes),
+score_part12.py (scorer with one-read marker, manifest and fixed-sequence tests), make_part12_tables.py (paper macros),
+make_part12_rehearsal.py (rehearsal -> constants), freeze_part12.py, part12_gate.py (hash, artifact fingerprint, freeze
+gate), p12_run.bat; shared helpers from Parts 6 and 10 (run_alloc.py: load, outer_splits, patient_folds, nested_subsets,
+crossfit_models, match_units, gold_labels_on, combine, save_atomic, start_marker, check_fit_identity; run_compose.py:
+LR_C; hf_common.py; with their imports part10_gate.py, part10_common.py, make_compose_tables.py; all unchanged since
+their freezes) and pv3/*. The artifact fingerprint covers the original repository's models/cycle_aggregator.py,
+models/heads.py and sprsound_labels.jsonl, the SPRSound and HF_Lung features and ids, the HF_Lung labels and the Part-10
+intra-patient build. Tests (not hashed): tests/test_part12.py. Development-only (not used by any frozen step):
+probe_crosspop.py, probe_mil.py, posthoc_attainable_credit.py.
+
+## Disclosures
+1. Designed after Parts 10 and 11 were read and after the six-reviewer panels on paper_v11 (novelty 4, significance 3.5,
+   clarity 7, rigor 8.5), whose named gaps were: a setting with larger stakes than +0.01 to +0.02 accuracy per doubling,
+   a setting where the step worth annotating is not fixed, and generality beyond one population. A horizon search
+   (docs/HORIZON_PROPOSALS.json, eight proposers; the prior-art checks and critics did not run) listed this design among
+   its candidates.
+2. Development evidence before this text, all on VALIDATION. (a) probe_crosspop.py, HF_Lung source -> SPRSound target,
+   seeds 42 and 123, label model refit on SPRSound record labels in the labeller's own class space (not the common space
+   used here), three target fractions: transferred pipeline accuracy 0.749 / 0.754 (majority 0.716), abnormal-record
+   recall 0.13 / 0.13; re-annotating boundaries on all target patients changed accuracy by -0.005 / -0.015, re-annotating
+   findings by +0.076 / +0.037, both by +0.061 / +0.075; abnormal recall with findings re-annotated 0.42 / 0.38; the
+   source segmenter's event F1 on children 0.44 against 0.66 for a child-trained segmenter; credits at the transferred
+   state with the label model held fixed: segmentation +0.005 / +0.005, labelling -0.005 / -0.005 (so ceiling analysis
+   named segmentation and reported no headroom for labelling). (b) The reverse direction (SPRSound -> HF_Lung) was NOT
+   probed before this text; its predictions below are by analogy and are the main risk. (c) probe_mil.py (recording-level
+   finding presence as supervision; not used in Part 12). (d) posthoc_attainable_credit.py on Part 10's outcomes (after
+   their read): an attainability-weighted credit did not beat ceiling analysis; under abnormal-record recall a doubling of
+   finding annotation bought +0.074 (SPRSound) / +0.024 (HF_Lung), segmentation +0.007 / +0.001; and
+   posthoc_part10_reliability.py: the per-state best step agrees between random halves of the seeds 0.850 of the time on
+   SPRSound against 0.806 by chance (HF_Lung 0.642 against 0.590), so the per-state answer there is mostly seed noise,
+   and the two textbook substitution orders disagree in 70% / 21% of decisions with a positive interaction. (e) The
+   rehearsal below (both directions, run with the code hashed below). The screening readings (abnormal AUROC and
+   specificity at 95% sensitivity from 1 - P(Normal)), the interaction, the bracket reading and the pilot share were added
+   to the scorer after the first rehearsal launch and before any rehearsal output was read; the rehearsal was relaunched. Chosen after this evidence: all five hypotheses and their
+   directions, the fixed-sequence order, the common presence space, the guard, and the readings. R5, the bracket
+   readings and the proposition were added after the first rehearsal launch and before any rehearsal output was read;
+   the rehearsal was relaunched each time the hashed code changed (three launches; only the last is used).
+3. Outcome pools are Part 10's: the target's recordings, patient-held-out (SPRSound: FIT rows plus the intra-patient test
+   rows of patients outside validation, 5 outer groups by md5('part10outer_<patient>'); HF_Lung: train-folder rows,
+   5 cluster groups). Parts 10 and 11 computed outcomes on these recordings for other pipelines; Part 9 read
+   cross-population transfer on the TEST sets (not these pools). No cross-population model's prediction has been computed
+   on any pool recording. VALIDATION rows are never outcomes (SPRSound; the HF_Lung DEV set is its VAL, used only for the
+   R3 decision as in Part 10).
+4. Models. Source segmenter and labeller: pv3.lseg taggers trained per seed on the source's entire FIT (HF_Lung train
+   folder FIT clusters; SPRSound 2022 train FIT rows), never on target data. Target segmenters and labellers at nested
+   fractions 1/16 .. 1 of FIT_g's patients (clusters): run_alloc.crossfit_models with Part 10's folds, subsets and seed
+   salts (tests/test_part12.py checks the calls' source text); cross-fitted on FIT_g. Label models: one multinomial
+   logistic regression per (segmenter, labeller) pair, fitted on FIT_g RECORD labels (the deployment assumption: record
+   labels on the new population are cheap and available; event-level annotation is what is being decided), on the
+   common presence space [P(CAS-type), P(DAS-type), product] = max over the pair's events of the labeller's summed class
+   probability (SPRSound CAS classes rhonchi, wheeze, stridor, wheeze+crackle; DAS coarse crackle, fine crackle,
+   wheeze+crackle; HF_Lung CAS wheeze-type, both; DAS crackle, both). This space differs from Parts 10-11's per-class
+   presence; the rehearsal reports the fully target-trained state's accuracy next to Part 10's rehearsal at the same
+   state so the cost of the common space is known. Nothing is tuned.
+5. Oracles. 10: annotated target events with the labeller's labels. 01: annotated findings on the segmenter's events
+   (IoU >= 0.5 matching; unmatched events count as no finding), as binary presence fed to the pair's label model held
+   FIXED, which is how ceiling analysis holds the downstream fixed (Part 10 disclosure 6c: binary presence is input the
+   model never saw). 01r: the same binary presence fed to a label model REFIT on FIT_g's annotated-finding presence
+   (the remove-and-retrain alternative); it is an upper bound, since that model is given input it never gets at test
+   time. 10r: annotated events with the labeller's labels, label model refit on that presence. 10r_own and 01r_own: the
+   two refit label models read on the pair's own presence. 11: annotated presence.
+   Proposition (stated here, tested as R5 and read as the bracket readings). For a step, let C_own be its credit with
+   the label model fitted on the pair's own presence (what a deployed, cross-fitted pipeline measures: Parts 10 and 12),
+   C_perf its credit with the label model fitted on the substituted (annotated) presence and read on both inputs
+   (what a benchmark-trained consumer measures: Part 11), and D* the value of perfect annotation with a label model
+   matched to each input, D* = acc(refit on substituted, read on substituted) - acc(own, read on own). If each label
+   model is optimal for its own training input, then C_own <= D* <= C_perf: the first because the own-trained model
+   is at least as good as the refit model on own input; the second because the refit model is at least as good as the
+   own-trained model on substituted input. Ceiling analysis as practised therefore brackets, but never measures, the
+   value of perfect annotation, and which bound it returns is decided by how the consumer was trained. The bracket
+   readings below check both inequalities on held-out data (finite samples and regularisation can violate them
+   slightly); D* is itself an upper bound on what finite annotation buys.
+6. Readings only (no test): the full 6 x 6 accuracy surface per direction; abnormal-record recall, abnormal AUROC and
+   specificity at 95% sensitivity at the four corners (set-level per file; intervals from a bootstrap over files); the
+   interaction M11 - M10 - M01 + M00 at the transferred state; the bracket reading refit credit minus realized gain
+   (expected positive: the refit credit is an upper bound, the fixed credit a lower bound, the realized gain between);
+   the gains of 1/16 re-annotation of each step; whether the source segmenter is non-inferior to the fully re-annotated
+   one given re-annotated findings (acc(S_src, L_1) - acc(S_1, L_1)); the 1/16 target segmenter against the full one;
+   event F1 of the source segmenter against the target's; the share of files where ceiling analysis named segmentation;
+   the share of files where a 1/16 pilot (the step with the larger realized gain at 1/16) named findings; the bracket
+   readings per step, D* - C_own and C_perf - D* (both expected non-negative), the refit credit of segmentation, and
+   C_perf for each step.
+7. One dataset pair (children, adults), two directions, two devices on HF_Lung; the source models are one seed's
+   training on all source data, not an ensemble; the transferred state is read with a label model refit on target record
+   labels, so Part 9's lower transfer numbers (no refit) are a different, harsher condition.
+
+8. Third arena, readings only (no test, no guard): spr2ext, source SPRSound 2022 FIT, target the BioCAS 2023-2025
+   SPRSound releases (3494 recordings, 576 patients; same population and site, later annotation batches), patient-held-out
+   in 5 groups (md5('part10outer_<patient>') mod 5) over the release rows, release patients that also appear in the 2022
+   FIT or VAL rows excluded (counts printed); DEV_g = the 2022 VAL rows; three seeds. These releases were read as test
+   sets in Parts 7 and 9 (findings F1 and record accuracy of other pipelines); no Part-12 quantity has been computed on
+   them. No rehearsal of this arena reads a release outcome: its rehearsal trains the target taggers on the release rows
+   and reads the 2022 VAL rows (a smoke test of the code path, reported in the rehearsal block as such). Every quantity
+   defined for the two population directions is also computed for this arena and reported with intervals, as readings.
+
+## Design (per direction d in {hf2spr, spr2hf, spr2ext}, seed, target outer group g)
+Grid index 0 = source model, 1..5 = target fractions 1/16, 1/8, 1/4, 1/2, 1. Outcome: record-label accuracy on OUT_g's
+labelled recordings. The tests use the two population directions; the spr2ext arena contributes readings only. The "transferred state" is (0, 0); "re-annotate findings on all target patients" is (0, 5);
+"re-annotate boundaries on all" is (5, 0).
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order R1, R5, R4, R2, R3: each is tested only if the previous
+## one rejected)
+Statistic: per (direction, seed, group) file, the mean over labelled outcome recordings of the per-recording contrast;
+   T = equal-weight mean of the file means within a direction, then the equal-weight mean of the tested directions.
+   R1 and R5 pool the two population directions. R2, R3 and R4 are tested in the adults-to-children direction (hf2spr)
+   only: in the rehearsal the false ceiling appeared there (fixed-consumer labelling credit below the realized gain) and
+   not in the reverse direction, where the transferred labeller's output stays informative and refitting changes little
+   (rehearsal R2 per direction: hf2spr +0.081, spr2hf -0.020); for each of R2-R4 the reverse direction and the two-direction
+   mean are reported as readings by the same statistic. This scope and the test order were set from the rehearsal before
+   the freeze; the order puts the strongest rehearsal effects first (R1, R5, R4 at p 0.0002; R2 at 0.0257; R3 at 0.0727).
+   Bootstrap: 10,000 replicates; seeds and patients (clusters) resampled independently within each direction, one
+   patient draw shared across seeds and arms; the two directions' replicates averaged; one-sided
+   p = (1 + replicates on the null side of 0) / 10,001; intervals are the 2.5 and 97.5 percentiles.
+Guard (required for a pass): every tested direction's point estimate has the hypothesised sign (both directions for R1
+   and R5; the single direction for R2-R4). Pass = rejected and guard.
+R1 (stakes): acc(0, 5) - acc(5, 0) > 0: on a new population, re-annotating findings on all patients buys more than
+   re-annotating boundaries on all.
+R2 (false ceiling; adults to children): [acc(0, 5) - acc(0, 0)] - [acc(01 at (0, 0)) - acc(0, 0)] > 0: the credit ceiling analysis gives
+   labelling at the transferred state, with the label model held fixed, under-predicts what finding re-annotation buys.
+R3 (misdirection; adults to children): ceiling analysis decided on DEV_g at (0, 0) (segmentation if its credit exceeds labelling's; ties to
+   labelling); the realized gain on OUT_g of fully re-annotating the chosen step minus that of re-annotating findings
+   < 0. (If ceiling analysis always names findings, the statistic is exactly 0 and R3 fails, correctly.)
+R4 (the fix; adults to children): [acc(01r) - acc(0, 0)] - [acc(01) - acc(0, 0)] at (0, 0) > 0: refitting the label model on
+   annotated-finding presence restores a positive credit for labelling.
+R5 (the matched rule decides right): [acc(01r) - acc(0, 0)] - [acc(10r) - acc(0, 0)] at (0, 0) > 0: with both label
+   models refit on their substituted input, labelling's credit exceeds segmentation's, so matched ceiling analysis names
+   the step that real re-annotation rewards.
+
+## Rehearsal results (validation targets: {'hf2spr': 211, 'spr2ext': 211, 'spr2hf': 1010} labelled recordings; seeds {'hf2spr': [42, 123, 456, 789, 1234], 'spr2ext': [42], 'spr2hf': [42, 123, 456]}; seeds and patients resampled, crossed; every rehearsal file was produced by the code hashed below)
+R1 (hf2spr,spr2hf): +0.1262 [+0.0489, +0.2002], one-sided p 0.0002 (hf2spr +0.0626, spr2hf +0.1898)
+R5 (hf2spr,spr2hf): +0.1412 [+0.1010, +0.1900], one-sided p 0.0002 (hf2spr +0.0768, spr2hf +0.2056)
+R4 (hf2spr): +0.1043 [+0.0437, +0.1728], one-sided p 0.0002 (hf2spr +0.1043)
+R2 (hf2spr): +0.0806 [+0.0000, +0.1777], one-sided p 0.0257 (hf2spr +0.0806)
+R3 (hf2spr): -0.0626 [-0.1508, +0.0169], one-sided p 0.0727 (hf2spr -0.0626)
+Readings: r2_both +0.0302 [-0.0464, +0.0979] (hf2spr +0.0806, spr2hf -0.0201); r3_both -0.0313 [-0.0761, +0.0086] (hf2spr -0.0626, spr2hf +0.0000); r4_both +0.0521 [+0.0207, +0.0860] (hf2spr +0.1043, spr2hf +0.0000); acc_src +0.5860 [+0.4495, +0.7320] (hf2spr +0.7479, spr2hf +0.4241); acc_lab +0.7078 [+0.6311, +0.7900] (hf2spr +0.8057, spr2hf +0.6099); acc_seg +0.5816 [+0.4563, +0.7214] (hf2spr +0.7431, spr2hf +0.4201); acc_both +0.7211 [+0.6551, +0.7882] (hf2spr +0.8095, spr2hf +0.6327); credit_seg -0.0065 [-0.0352, +0.0239] (hf2spr -0.0028, spr2hf -0.0102); credit_lab +0.0916 [+0.0512, +0.1396] (hf2spr -0.0227, spr2hf +0.2059); credit_lab_refit +0.1437 [+0.0968, +0.1990] (hf2spr +0.0815, spr2hf +0.2059); gain_lab16 +0.0147 [-0.0408, +0.0735] (hf2spr -0.0076, spr2hf +0.0370); gain_seg16 -0.0021 [-0.0233, +0.0243] (hf2spr -0.0028, spr2hf -0.0013); seg16_vs_seg1_given_lab1 -0.0032 [-0.0286, +0.0172] (hf2spr -0.0047, spr2hf -0.0017); src_vs_seg1_given_lab1 -0.0133 [-0.0364, +0.0148] (hf2spr -0.0038, spr2hf -0.0228); gain_lab_full +0.1218 [+0.0402, +0.2011] (hf2spr +0.0578, spr2hf +0.1858); gain_seg_full -0.0043 [-0.0244, +0.0197] (hf2spr -0.0047, spr2hf -0.0040); interaction +0.1877 [+0.1009, +0.2765] (hf2spr +0.0199, spr2hf +0.3554); refit_minus_realized +0.0219 [-0.0345, +0.0886] (hf2spr +0.0237, spr2hf +0.0201); credit_seg_refit +0.0025 [-0.0165, +0.0234] (hf2spr +0.0047, spr2hf +0.0003); cperf_lab +0.3663 [+0.2799, +0.4533] (hf2spr +0.5213, spr2hf +0.2112); cperf_seg +0.0019 [-0.0154, +0.0244] (hf2spr +0.0038, spr2hf +0.0000); bracket_lo_lab +0.0521 [+0.0214, +0.0857] (hf2spr +0.1043, spr2hf +0.0000); bracket_hi_lab +0.2225 [+0.1149, +0.3279] (hf2spr +0.4398, spr2hf +0.0053); bracket_lo_seg +0.0091 [-0.0089, +0.0276] (hf2spr +0.0076, spr2hf +0.0106); bracket_hi_seg -0.0006 [-0.0083, +0.0094] (hf2spr -0.0009, spr2hf -0.0003); abn_src +0.0988 [+0.0349, +0.2057] (hf2spr +0.1300, spr2hf +0.0677); abn_lab +0.4417 [+0.3713, +0.5123] (hf2spr +0.4400, spr2hf +0.4433); abn_seg +0.1247 [+0.0511, +0.2554] (hf2spr +0.1367, spr2hf +0.1128); abn_both +0.5166 [+0.4396, +0.5743] (hf2spr +0.5267, spr2hf +0.5065); auroc_src +0.6926 [+0.6734, +0.7154] (hf2spr +0.7431, spr2hf +0.6422); spec95_src +0.1587 [+0.1048, +0.2076] (hf2spr +0.1854, spr2hf +0.1321); auroc_lab +0.8284 [+0.8132, +0.8445] (hf2spr +0.8455, spr2hf +0.8113); spec95_lab +0.1898 [+0.1172, +0.2973] (hf2spr +0.1258, spr2hf +0.2538); auroc_seg +0.7426 [+0.7221, +0.7603] (hf2spr +0.7950, spr2hf +0.6901); spec95_seg +0.2182 [+0.1858, +0.2459] (hf2spr +0.2742, spr2hf +0.1623); auroc_both +0.8814 [+0.8768, +0.8855] (hf2spr +0.9371, spr2hf +0.8256); spec95_both +0.4743 [+0.4430, +0.4979] (hf2spr +0.6980, spr2hf +0.2506).
+The cross-fit scores the Part-10 outcome pools (about 1880 SPRSound and 6800 HF_Lung recordings per seed) instead of the validation sets, so intervals should be narrower; the rehearsal effects are themselves uncertain.
+
+## Honest outcome statements, written in advance
+Incomplete run: if any frozen (direction, seed, group) file cannot be produced after a logged crash fix, score_part12.py
+   refuses, nothing is scored, and the paper says Part 12 was not completed.
+R1 pass: porting across populations, re-annotating findings on the new population raised record accuracy by X more than
+   re-annotating boundaries (per direction a, b); the boundaries step transferred, the findings step did not. The paper
+   reports the corners and abnormal recall in both directions.
+R1 not rejected (or guard failed): the step to re-annotate was not shown to be the findings in both directions; the paper
+   reports both directions' corners and makes no deployment recommendation; R5, R4, R2 and R3 are readings marked
+   "not tested".
+R2 pass: at the transferred state, ceiling analysis with the label model held fixed credited labelling with C while
+   finding re-annotation bought G: a false ceiling, the mirror image of Part 11 (a consumer trained on a failing step
+   learns to ignore it, so substituting perfect output changes nothing).
+R2 not rejected (or not tested): the credit was not shown to under-predict the realized gain; the paper says ceiling
+   analysis was not shown to be misleading here and R3 is a reading marked "not tested".
+R3 pass: ceiling analysis named the wrong step in S% of files and its choice realized D less than always re-annotating
+   findings. R3 not rejected: ceiling analysis's choices were as good as the constant; the paper says so (if it always
+   named findings, the paper says it did and that the credit magnitudes, not the choice, were misleading).
+R4 pass: refitting the label model on the oracle input restores a positive labelling credit (C_refit), so the false
+   ceiling is a property of holding the consumer fixed; the paper says C_refit is an upper bound, not an attainable value,
+   and compares it with G. R4 not rejected (or not tested): the paper reports both credits and draws no conclusion
+   about the fix; R2 and R3 are readings marked "not tested".
+R5 pass: with the consumer matched to each substitution, ceiling analysis named findings in both directions, the step
+   real re-annotation rewarded; the paper recommends computing credits with a consumer refit on the substituted input
+   and reading them as the upper end of a bracket. R5 not rejected (or not tested): matched ceiling analysis did not
+   name findings reliably; the paper reports both refit credits and recommends pilot re-annotation instead; R4, R2 and
+   R3 are readings marked "not tested".
+Bracket readings: if both D* - C_own and C_perf - D* have intervals that exclude values below -0.01 for the labelling
+   step in both directions, the paper states the proposition as observed; otherwise it reports which inequality failed
+   and by how much, and keeps the proposition as a statement under its stated assumption.
+Guard failure (a test rejects but one direction's point estimate has the other sign): reported as rejected on the pooled
+   statistic without the pass wording, with the direction that disagreed named; later tests carry the same qualifier.
+Readings are reported with their intervals in all branches; the segmenter-transfer reading is worded as non-inferior
+   only if its interval lies above -0.02, otherwise as "not shown".
+
+## Analysis plan
+p12_run.bat runs run_crosspop.py cf for hf2spr, spr2hf and spr2ext with the frozen seeds. The runner is refused unless this
+Part reads "# Part 12 (FROZEN YYYY-MM-DD HH:MM +-hhmm" with a stamp not in the future and with the code hash, constants
+sha256 and artifact fingerprint below, PV3_TEST=1, the seeds equal the frozen list for that direction, no SCORED marker
+exists and no STARTED_crosspop_<direction> marker exists (a second launch needs PV3_CRASHFIX=1, which re-runs only
+(seed, group) files that are missing, unreadable, stamped with another hash or incomplete; logged in the STARTED
+marker: each launch writes a line with the Part-10 helper hash, then a part12_hash line). SPRSound FIT and VALIDATION
+ids and splits are checked row for row (features on 64 rows) against the development dataset. Each (seed, group) file is
+written atomically and stamped with the hash; outcomes are saved, never printed. Then score_part12.py once: refused
+unless frozen (code hash and constants sha256; the artifact fingerprint is checked by the runner); refuses if any
+frozen dev or out file (all three arenas) is missing, carries another hash, lacks a key or has a wrong shape, or if a direction's outcome
+records differ between seeds; checks every file before writing the one-read marker, which records the sha256 of every
+file; it may be re-run only under PV3_CRASHFIX=1 while part12_summary.json does not exist. Then make_part12_tables.py.
+Nothing else is re-run.
+Part-12 hash: 2d069ad3ce41
+Constants sha256: 3206ab608ab994196d6fe5099a3ed00bccc051d5442c7518f9d9dd4ed88748c4
+Artifact fingerprint: ddf9c4267963
+
+## Log
+2026-10-10 (local session; times from the GPU-box logs, -0400): posthoc_attainable_credit.py (afternoon); probe_crosspop.py
+and probe_mil.py (evening); horizon search wf_d84fc6ee-ccc (proposals only); Part-12 code written and tested; rehearsal
+launched for both directions; this text.
+2026-10-11 00:11 -0400 (local session): Part 12 FROZEN; p12_run.bat launched after this commit.

@@ -1,0 +1,103 @@
+# Part 20 (FROZEN 2026-10-18 10:29 -0400): A third ECG population. Part 15's experiment on four new transfer directions with the St Petersburg INCART database as target and as source: do the bracket, matched training, the safe training rule, the matched decision rule and the pipeline-against-end-to-end comparison hold where the ECG populations differ most, and is there a natural case where the matched and the textbook rules disagree?
+
+## Why this part
+Part 15 tested consumer matching in ECG on two populations (MIT-BIH Arrhythmia and MIT-BIH Supraventricular), two
+directions, and found the bracket and matched training held while the decision tests did not (E2 rejected but its guard
+failed from SVDB to MIT-BIH; E4 not rejected). Its small direction (SVDB to MIT-BIH) had 33 outcome patients. A third
+population adds four directions (two with 26 INCART outcome patients and 4,500 windows as target, two with INCART as
+source and Part 15's targets), a recording setting that differs most from the other two (12-lead Holter, 257 Hz, lead II,
+coronary-disease patients with mostly ventricular ectopy, supraventricular ectopy rare: 343 S-only and 132 both windows of
+4,500), and the chance of a natural case in which the textbook and the matched rules name different steps. The safe
+training rule (Part 17's S1, post hoc in Part 15) is pre-registered here in a natural setting. Every outcome is reported.
+
+## Disclosures
+1. Designed on 2026-10-18 after Parts 1 to 19 were read. Data: PhysioNet's St Petersburg INCART 12-lead Arrhythmia
+   Database 1.0.0 (incartdb; 75 records of 30 min from 32 patients, 257 Hz, 12 leads; annotations produced by an
+   algorithm and corrected manually), downloaded on 2026-10-17 from PhysioNet's public mirror with the author's approval
+   of this experiment (checksums verified); no model of this project had seen it. The author has general knowledge of
+   INCART as a benchmark.
+2. Build (ecg/prep_incart.py, which imports ecg/prep.py and changes nothing in it): lead II (channel 1, the lead closest
+   to MIT-BIH's modified lead II), resampled to 128 Hz, non-overlapping 30-s windows with at least 5 annotated beats,
+   z-scored per window; beat classes by prep's AAMI EC57 grouping, with INCART's 'n' (supraventricular escape, 32 beats)
+   added to the normal-type class as AAMI EC57 groups it; the 12 rhythm and 1 'B' annotations are non-beat and dropped.
+   Patient id from the header's '# patient <k>' comment (records of one Holter recording share it), so no person is on
+   both sides of a split. Counts: 4,500 windows, 32 patients, 75 records; window labels none 1,764, S 343, V 2,261, both
+   132; beats N/S/V 153,928 / 1,960 / 20,011; 60 to 240 windows per patient.
+3. Models, consumers, oracles, splits, seeds and the end-to-end baseline are Part 15's, by import of run_ecg15.run_one and
+   run_ecg15.splits (VALIDATION = md5('part15val_<patient>') mod 100 < 20, five outer groups by md5('part15outer_<patient>')
+   mod 5; for MIT-BIH and SVDB as targets these are Part 15's own validation and outcome patients; for INCART they are new).
+   Source models for mitdb and svdb are therefore the same networks as Part 15's (same seeds, deterministic training).
+   Nothing in the models was tuned to INCART; the only INCART-specific code is the data build.
+4. Directions: mit2inc, sv2inc (INCART as target), inc2mit, inc2sv (INCART as source). Five seeds per direction.
+5. Development evidence before this text: the rehearsal below (target VALIDATION patients only; INCART has about six
+   validation patients, so its rehearsal decision statistics are coarse).
+6. The order (QH, QL, S1, E1, E2, E4) was set from the rehearsal: the tests every direction supported first, strongest
+   first. In the rehearsal E2 and E4 failed with INCART as target (re-annotating findings on every INCART patient bought
+   nothing, -0.009 and -0.013, while the end-to-end model matched or beat the pipeline there); both are kept as
+   pre-registered tests and are expected to fail. The safe rule kept the matched consumer in every rehearsal file, so S1
+   and E1 coincide there; they are distinct tests on the outcome patients.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order QH, QL, S1, E1, E2, E4: each tested only if the previous one rejected)
+Statistic: Part 15's. Per (direction, seed, group), the mean over outcome windows of the per-window contrast; equal
+   weight over files within a direction, then over the directions tested. Bootstrap: 10,000 replicates, seeds and patients
+   resampled within each direction, crossed. Guard: every tested direction's point estimate on the hypothesised side
+   (above -margin for the non-inferiority tests QL, QH and S1). The order and E3's directions were set from the rehearsal,
+   before the freeze.
+QL: D* - C_own for the findings step in log-loss, ll(01) - ll(01r) at (src, src) > -0.02 nats.
+QH: C_perf - D* for the findings step in log-loss, ll(01r_own) - ll(00) at (src, src) > -0.02 nats.
+E1: matched training in accuracy: acc(00) - acc(01r_own) at (src, src) > 0 (the matched consumer against the consumer
+   fitted on annotated-finding presence, both on the deployed pipeline).
+S1: safe training is never worse than the status quo: on DEV keep the matched consumer (00) if its accuracy is at least
+   the status quo's (01r_own), else the status quo; the chosen consumer's accuracy minus the status quo's on OUT > -0.02.
+E2: the matched rule decides right: acc(corner of its choice) - acc(other corner) > 0 (choice on DEV at (src, src):
+   boundaries if acc(10r) > acc(01r), ties to findings).
+E4: the pipeline with findings re-annotated on all target patients minus the end-to-end model on the target's window
+   labels > 0.
+E3 (matched minus textbook choice) is NOT a test: in the rehearsal the matched and the textbook rules named findings in
+   every file of every direction, so E3 was identically 0 (as from MIT-BIH to SVDB in Part 15). It is a reading in every
+   direction; if the rules never disagree on the outcome patients the paper says no natural disagreement was found.
+Readings: Part 15's (accuracies at the corners, the end-to-end model, credits, the bounds in accuracy, abnormal-window
+   accuracies), the safe rule against always matched, how often it kept the matched consumer, E3 over every direction,
+   the decision statistics per direction (how often each rule named findings, how often it was right, how often the two
+   rules agreed), and the pre-declared gap reading (Spearman correlation over files between the over-credit gap on DEV and
+   the matched-training gain on OUT, 10,000-permutation p; the 0.02 rule against always matched).
+
+## Rehearsal results (VALIDATION rows: {'inc2mit': 600, 'inc2sv': 1080, 'mit2inc': 1740, 'sv2inc': 1740} windows per direction; seeds {'inc2mit': [42, 123, 456], 'inc2sv': [42, 123, 456], 'mit2inc': [42, 123, 456], 'sv2inc': [42, 123, 456]}; seeds and patients resampled, crossed; every rehearsal file was produced by run_ecg20.py and its imports exactly as hashed below; the scorer's test order, E3's directions and this text were completed after reading it)
+QH: +0.6956 [+0.3802, +1.0093], one-sided p 0.0002 (margin 0.02; mit2inc +0.3791, sv2inc +0.4485, inc2mit +0.7196, inc2sv +1.2351)
+QL: +0.4197 [+0.2999, +0.5623], one-sided p 0.0002 (margin 0.02; mit2inc +0.3554, sv2inc +0.4763, inc2mit +0.3488, inc2sv +0.4985)
+S1: +0.1268 [+0.0586, +0.1931], one-sided p 0.0002 (margin 0.02; mit2inc +0.1278, sv2inc +0.1680, inc2mit +0.1450, inc2sv +0.0664)
+E1: +0.1268 [+0.0561, +0.1929], one-sided p 0.0005 (margin 0.00; mit2inc +0.1278, sv2inc +0.1680, inc2mit +0.1450, inc2sv +0.0664)
+E2: +0.0495 [-0.0038, +0.1084], one-sided p 0.0332 (margin 0.00; mit2inc -0.0299, sv2inc -0.0602, inc2mit +0.1083, inc2sv +0.1796)
+E4: +0.0385 [-0.0229, +0.1034], one-sided p 0.1075 (margin 0.00; mit2inc -0.0496, sv2inc -0.0506, inc2mit +0.1433, inc2sv +0.1108)
+Readings: acc_src +0.7151 [+0.6388, +0.7912] (inc2mit +0.7911, inc2sv +0.5775, mit2inc +0.7448, sv2inc +0.7471); acc_lab +0.7724 [+0.7075, +0.8353] (inc2mit +0.8600, inc2sv +0.7596, mit2inc +0.7354, sv2inc +0.7345); acc_seg +0.7229 [+0.6462, +0.7956] (inc2mit +0.7517, inc2sv +0.5799, mit2inc +0.7653, sv2inc +0.7946); acc_both +0.7812 [+0.7054, +0.8519] (inc2mit +0.8439, inc2sv +0.7799, mit2inc +0.7506, sv2inc +0.7506); acc_e2e +0.7339 [+0.6610, +0.8036] (inc2mit +0.7167, inc2sv +0.6488, mit2inc +0.7851, sv2inc +0.7851); gain_lab_full +0.0572 [+0.0082, +0.1114] (inc2mit +0.0689, inc2sv +0.1821, mit2inc -0.0094, sv2inc -0.0126); gain_seg_full +0.0078 [-0.0207, +0.0268] (inc2mit -0.0394, inc2sv +0.0025, mit2inc +0.0205, sv2inc +0.0475); credit_lab +0.1820 [+0.1263, +0.2433] (inc2mit +0.1222, inc2sv +0.2870, mit2inc +0.1665, sv2inc +0.1523); credit_seg +0.0411 [+0.0226, +0.0611] (inc2mit +0.0344, inc2sv +0.0265, mit2inc +0.0435, sv2inc +0.0600); credit_lab_refit +0.2798 [+0.2086, +0.3562] (inc2mit +0.2089, inc2sv +0.4222, mit2inc +0.2515, sv2inc +0.2366); credit_seg_refit +0.0512 [+0.0263, +0.0795] (inc2mit +0.0217, inc2sv +0.0630, mit2inc +0.0529, sv2inc +0.0674); cperf_lab +0.4066 [+0.3275, +0.4836] (inc2mit +0.3539, inc2sv +0.4886, mit2inc +0.3793, sv2inc +0.4046); BL +0.0978 [+0.0459, +0.1568] (inc2mit +0.0867, inc2sv +0.1352, mit2inc +0.0851, sv2inc +0.0843); BH +0.1268 [+0.0566, +0.1933] (inc2mit +0.1450, inc2sv +0.0664, mit2inc +0.1278, sv2inc +0.1680); realized_minus_fixed_lab -0.1248 [-0.1842, -0.0673] (inc2mit -0.0533, inc2sv -0.1049, mit2inc -0.1759, sv2inc -0.1649); both_minus_e2e +0.0474 [-0.0188, +0.1128] (inc2mit +0.1272, inc2sv +0.1312, mit2inc -0.0345, sv2inc -0.0345); src_minus_e2e -0.0188 [-0.1001, +0.0615] (inc2mit +0.0744, inc2sv -0.0713, mit2inc -0.0402, sv2inc -0.0379); abn_src +0.6772 [+0.5808, +0.7703] (inc2mit +0.7503, inc2sv +0.4004, mit2inc +0.7746, sv2inc +0.7833); abn_lab +0.7625 [+0.6783, +0.8396] (inc2mit +0.7297, inc2sv +0.6828, mit2inc +0.8140, sv2inc +0.8235); abn_e2e +0.6913 [+0.5957, +0.7778] (inc2mit +0.6847, inc2sv +0.5419, mit2inc +0.7693, sv2inc +0.7693); safe_minus_sq +0.1268 [+0.0597, +0.1958] (inc2mit +0.1450, inc2sv +0.0664, mit2inc +0.1278, sv2inc +0.1680); safe_minus_matched +0.0000 [+0.0000, +0.0000] (inc2mit +0.0000, inc2sv +0.0000, mit2inc +0.0000, sv2inc +0.0000); safe_fires +1.0000 [+1.0000, +1.0000] (inc2mit +1.0000, inc2sv +1.0000, mit2inc +1.0000, sv2inc +1.0000).
+Decisions (per file, on the validation rows): inc2mit|matched findings 1.00, right 1.00, rules agree 1.00 (n 3); inc2mit|textbook findings 1.00, right 1.00, rules agree 1.00 (n 3); inc2sv|matched findings 1.00, right 1.00, rules agree 1.00 (n 3); inc2sv|textbook findings 1.00, right 1.00, rules agree 1.00 (n 3); mit2inc|matched findings 1.00, right 0.33, rules agree 1.00 (n 3); mit2inc|textbook findings 1.00, right 0.33, rules agree 1.00 (n 3); sv2inc|matched findings 1.00, right 0.00, rules agree 1.00 (n 3); sv2inc|textbook findings 1.00, right 0.00, rules agree 1.00 (n 3).
+
+## Honest outcome statements, written in advance
+QL, QH pass: the lemma's bracket held in a third ECG population and with it as a source. Not rejected: reported with size.
+E1 pass: matched training raised deployed accuracy on the new directions. Not rejected: the paper says it did not here.
+S1 pass: the safe rule was never worse than the status quo in a natural setting, pre-registered. Not rejected: the
+   paper's safe-selection claim stays post hoc except for Part 17's constructed setting, and says so.
+E2 pass: the matched rule chose the step real re-annotation rewarded. Not rejected (or not tested): a reading.
+E4 pass: with findings re-annotated the pipeline beat the end-to-end model on the new directions. Not rejected: said.
+E3 (reading): if the rules disagree in some outcome file, the reading says which step won; if they never disagree, the
+   paper says no natural disagreement was found in INCART either.
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing direction named.
+Incomplete run: nothing is scored and the paper says so.
+
+## Analysis plan
+p20_run.bat runs run_ecg20.py cf for mit2inc, sv2inc, inc2mit and inc2sv with seeds 42, 123, 456, 789, 1234; refused unless
+frozen (code hash, constants sha256, artifact fingerprint of the three data files), PV3_TEST=1, the frozen seeds, no SCORED
+marker and no STARTED marker (crash fix only under PV3_CRASHFIX=1). Then score_part20.py once (one-read marker with sha256
+manifest; refuses if any file is missing, wrongly stamped or has wrong keys), then make_part20_tables.py.
+Part-20 hash: 2f6080c36dc3
+Constants sha256: 23bed3250f668c0a11886001a91e16cd25c0502079715e38fdcfec87f1c74513
+Artifact fingerprint: 8007eeb1ff20
+
+## Log
+2026-10-17 (local session): INCART downloaded 23:45-23:50 (PhysioNet S3 mirror; 229 files, SHA256SUMS verified) and built
+   23:55 (ecg/prep_incart.py); copied to the GPU box.
+2026-10-18 (local session): runner (a wrapper over Part 15's frozen run_one and splits), gate, scorer, rehearsal and freeze
+   scripts written; rehearsal launched on the GPU box on target validation patients (seeds 42, 123, 456).
+2026-10-18 10:29 -0400 (local session): Part 20 FROZEN; p20_run.bat launched after this commit.
+2026-10-18 10:29 -0400 (local session): p20_run.bat launched on the GPU box (gate passed there: hash as frozen, constants as frozen, artifacts 8007eeb1ff20). One launch, no crash fix.
+2026-10-18 13:36 -0400 (local session): p20_run.bat finished 13:34 (ECG20_DONE CF for mit2inc, sv2inc, inc2mit, inc2sv; 100 out and 100 dev files). score_part20.py run ONCE (p20_score.sh; gate passed; SCORED.marker with sha256 manifest of the 200 files). Results in test order: QH +0.982 [+0.763, +1.206] pass (every direction above 0.51); QL +0.334 [+0.258, +0.395] pass (every direction above 0.18); S1 +0.128 [+0.081, +0.163] pass (mit2inc +0.166, sv2inc +0.196, inc2mit +0.123, inc2sv +0.028; the rule kept the matched consumer in 93 of 100 files and did +0.006 against always matched, never worse); E1 +0.122 [+0.073, +0.159] pass (inc2sv +0.002, positive); E2 +0.025 [-0.013, +0.059], p 0.099, not rejected (mit2inc -0.099, sv2inc -0.067, inc2mit +0.018, inc2sv +0.247): with INCART as target re-annotating findings on every patient bought -0.090 and -0.039 while the matched credit priced it at +0.170 and +0.223 (a learnability gap: supraventricular ectopy is rare in INCART); E4 not tested (reading -0.061 [-0.099, -0.027]: with INCART as target the end-to-end CNN, 0.872, beat even the fully re-annotated pipeline, 0.764; with INCART as source the pipeline with findings re-annotated was ahead by +0.010 and +0.016). E3 reading +0.000 (the two rules agreed in 99 of 100 decisions, both naming findings). Pre-declared gap reading: Spearman 0.539 (permutation p 0.0001, 100 files); the 0.02 rule fired in 92 files and did +0.006 against always matched. Part 20 scorecard 4/6; all parts 64/105.

@@ -1,0 +1,16 @@
+{
+ "part": "21",
+ "title": "fine-tuned end-to-end baseline",
+ "hypotheses": [
+  {
+   "h": "F3",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "F2",
+   "tested": true,
+   "ok": false
+  }
+ ]
+}

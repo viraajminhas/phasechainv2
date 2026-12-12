@@ -1,0 +1,115 @@
+
+# Part 8 (FROZEN 2026-10-07 20:06 -0400): PhaseChain on a fresh dataset (HF_Lung_V1)
+
+Design and code: build_hflung.py (data build), hf_common.py (runtime registration), run_clf_hf.py (status-quo heads),
+run_hf.py (runner), anchor_hf.py (event anchor), make_hf_tables.py (scoring), tests/test_hf_scoring.py, probe_hflung.py,
+probe_hf_data.py. The PhaseChain method is Part 6 unchanged (run_compose.py functions); no Part 1-7 file changes.
+Run once: hf_test.bat.
+
+## Disclosures
+1. All Part 1-7 results are known; Part 8 was designed after them (planned by an independent design panel on
+   2026-10-07) to test the paper's claims on data no part of this project has read, and to anchor the pipeline against
+   published results.
+2. Data: HF_Lung_V1 (Hsu et al., PLOS ONE 2021, doi:10.1371/journal.pone.0254134; https://gitlab.com/techsupportHF/HF_Lung_V1;
+   CC BY 4.0). Only the official TRAIN archive has been downloaded (2026-10-07, SHA-256 of the joined train.7z
+   960d06f9a9971fecc6bf88091093a898851f6304971bb714e9d7aabc8761b1d2; 7,809 recordings). The TEST archive (1,956 recordings)
+   will be downloaded only after this Part is frozen; its SHA-256 and file count will be logged before any model runs on it.
+3. No patient IDs exist. Clusters are recording date x device (the README says files with the same date are very likely
+   from one subject; dates are randomly shifted for de-identification, possibly per file, which is UNVERIFIED). The
+   official split is by recording day; the paper never calls the test set patient-independent. The runner prints the
+   number of test clusters that also occur in train.
+4. Everything below was developed on the TRAIN folder only: FIT (6,799 recordings, 105 clusters) and VALIDATION (1,010
+   recordings, 25 clusters) by the repository's cluster hash. Seen on validation (five seeds): see the dev values under
+   each hypothesis. The status-quo heads use the unchanged Part-1 recipe (E* = 4 chosen by 5-fold CV inside FIT; 6 in the
+   first run).
+   The frame-tagger settings are Part 6's (untuned). The event anchor's seed-42 validation was run once before its
+   five-seed run; nothing was tuned from it.
+
+## Definitions (build_hflung.py)
+Units: full breath cycles, one per labelled inhalation: [I_k.start, end_k], end_k = the next inhalation's start if it
+begins within 4.0 s after I_k ends, else the end of the exhalation joined to I_k (starting between I_k.end - 0.1 s and
+I_k.end + 0.5 s), else I_k's end. Unit findings: none / crackle (DAS, label D) / wheeze-type (CAS: Wheeze, Rhonchi,
+Stridor) / both, an event belonging to a unit if they overlap by >= min(0.1 s, half the event). Record label: Normal /
+CAS / DAS / CAS & DAS from all events of the file (presence-defined, like SPRSound). Audio, detector and AST features as all
+other datasets (16 kHz, 20 s padded window, T = 202 frames).
+Disclosed change before the freeze: the first definition (inhalation plus a joined exhalation, overlap >= 0.1 s) was used
+for one five-seed validation run; an independent code review then found that 18% of adventitious events fell in no unit
+and that those units (median 1.26 s) were shorter than the breath cycles the rule-based detector targets (1.5-8 s), which
+would inflate its local error by definition. The full-cycle definition was chosen from TRAIN label statistics only
+(probe_hf_cycles.py: events in no unit 0.103, files whose unit findings do not reproduce the record label 0.055, unit
+median 2.15 s; caps of 2 and 3 s were also computed), labels were rebuilt, the status-quo heads retrained (E* re-selected)
+and the validation run repeated; the values below are from the repeated run. First-run values (record-label accuracy
+PhaseChain 0.612, status quo 0.483, constant 0.415; P1 AUROC 0.592) are reported here for completeness.
+
+## Arms (same recordings, same seed; all trained on FIT only)
+det: status-quo heads (trained on annotated units) on the rule-based detector's cycles. orc: the same heads on annotated
+units (executed substitution). lrn: the same heads on PhaseChain's tagger units. cc: PhaseChain (joint tagger units and
+findings; record label composed by a logistic regression on per-class unit presence fitted on FIT presence from five
+cluster-fold cross-fitted taggers). geo: audio-blind geometry twin (logistic regression on the tagger units' count, mean
+and SD duration, coverage and mean gap, cross-fitted the same way). const: the FIT + VAL majority record label (Normal).
+
+## Confirmatory hypotheses (official TEST folder; five seeds 42, 123, 456, 789, 1234; paired within seed; 2000-replicate
+## bootstrap resampling CLUSTERS; "CI > 0" = the whole 95% interval above 0)
+P1 (co-primary). Local error is a poor guide to consequence: per recording, the detector's local error (share of annotated
+units reached by no detector cycle at IoU >= 0.5) is a poor predictor of whether executed substitution (det -> orc)
+changes the record label: the seed-averaged AUROC's 95% interval lies inside (0.25, 0.75) (two-sided). Validation: 0.616 [0.576, 0.657]; 61% of annotated units
+are unreached while 15% of record labels change.
+P2 (co-primary). Record-label accuracy, PhaseChain minus status quo (cc - det): point >= 0.04 (t by the Part-3 rule),
+CI > 0, all five seed-paired differences > 0; guard: macro recall difference >= -0.02 (point). Validation: +0.098
+[+0.010, +0.182], seeds +0.116 +0.101 +0.137 +0.135 +0.002 (5/5, one marginal: the all-seeds clause may bind); guard +0.033.
+P3 (co-primary). PhaseChain minus the majority constant (cc - const): CI > 0. Validation: +0.204 [+0.050, +0.356].
+P4 (secondary, anchor). Inhalation event F1 (HF_Lung_V2 rule: one-to-one matching at Jaccard >= 0.5, pooled; same-class
+overlapping ground-truth events merged) >= t, lower bound > 0; t = min(0.80, validation point - 0.05, floored to 0.01)
+(not the Part-3 rule). Validation: 0.804 [0.714, 0.879]; published on the test split
+(V2 rule) 0.856. Exhalation, CAS and DAS event and segment F1 are readings against the published values.
+P5 (secondary). PhaseChain minus the geometry twin: CI > 0. Validation: +0.205 [+0.055, +0.354].
+P6 (secondary). Findings F1, PhaseChain minus status quo: point >= 0.10, CI > 0. Validation: +0.275 [+0.150, +0.363].
+P7 (secondary). PhaseChain minus status-quo heads on the same learned units (cc - lrn), the consumer alone: CI > 0.
+Validation: +0.067 [+0.004, +0.123], 4/5 seeds.
+Multiplicity: P1, P2 and P3 are co-primary as an intersection (the Part-8 claim needs all three); P4-P7 secondary,
+uncorrected. The composability gates are reported (validation: map 0.960 vs majority 0.352, mixed 0.276)
+but do not condition any hypothesis: P2-P7 apply unconditionally. The constant is the FIT + VAL majority in both modes.
+## Reported, not scored
+Oracle gap (orc - det; validation +0.043 [+0.010, +0.063]); signed two-step Shapley blame with the annotation rule as
+consumer (validation: segmentation net +0.035, labelling net +0.343 of record labels; errors introduced 0.011 and 0.015);
+ordered executed blame of PhaseChain errors (validation: segmentation 4%, labelling 84%, rule 12%); macro recall of every arm; per-class event and segment F1
+against published values (frame rate ~10 per second vs 31-62 published, so approximate); Littmann-only (steth_) P2 and P3
+signs; number of test clusters and of test clusters shared with train. If the test split has fewer than 10 clusters,
+every Part-8 interval is reported as descriptive and no hypothesis is scored.
+
+## Predicted outcomes (central guesses, not scored)
+Record-label accuracy: PhaseChain 0.55-0.65, status quo 0.45-0.55, constant 0.35-0.42. Findings F1: PhaseChain 0.40-0.50,
+status quo 0.15-0.22. P1 AUROC 0.55-0.68. Inhalation event F1 0.75-0.82.
+
+## Honest outcome statements, written in advance
+1. P1, P2, P3 pass: on a fresh, independently annotated adult dataset, local segmentation error is a poor guide to its cost,
+   and PhaseChain beats both the status quo and the majority constant; the paper's two central claims generalise beyond
+   SPRSound and its small test split.
+2. P2 and P3 pass, P1 misses: PhaseChain's gains replicate, but on this dataset local error does track consequence; the
+   local-versus-consequential claim is dataset-dependent.
+3. P2 or P3 misses: PhaseChain's record-label gain does not carry to this dataset; reported as such.
+4. P4 misses: the frozen 10 fps features fall short of the published segmenters; the anchor is reported as a limitation.
+
+## Analysis plan
+After this freeze: (1) the user is asked for permission to download test.7z.001-003 (about 235 MB) from the same
+repository; (2) download, join, record the SHA-256 and file count in this log; (3) build_hflung.py labels test and feats
+test (dataset hflung_test = train rows verbatim + test rows); (4) hf_test.bat: run_hf.py and anchor_hf.py with PV3_TEST=1
+(both refuse unless this Part reads FROZEN with the hash below, the stamp is not in the future, hf_thresholds.json predates
+the freeze, and no test output exists; run_hf.py asserts identical FIT/VAL recordings and features), then
+make_hf_tables.py test. One read; nothing re-run except a logged crash fix (PV3_CRASHFIX=1 re-runs only missing seeds).
+Both test-mode scripts also require exactly the five seeds, refuse if any of their test outputs exists, check the
+artifact fingerprint below (the repository's preprocessing, cycle detector, encoder and configs; the development labels,
+features and ids; the stopping epoch, the five head finals and the thresholds file), and assert identical FIT/VAL
+recordings and features; run_hf.py stores a FIT probe of each seed's tagger to check determinism against development.
+Pre-freeze code review (2026-10-07, independent agent; no leakage, no critical issue): fixes applied before the freeze:
+letters-only macro names, wider scoring hash, the definition change above, hard checks in the test build (known label
+codes, every wav labelled, no failed rows, no id clash with train), one-read guards for both scripts, the artifact
+fingerprint, anchor merging of same-class overlaps, alignment asserts in the scorer, and a two-sided P1.
+Part-8 hash: fbfd6ed87b52
+Artifact fingerprint: da8dc2df5c4a
+
+## Log
+2026-10-07 (local session): Part 8 drafted after the five-seed validation run.
+2026-10-07 (local session): first five-seed validation run; code review; definition change; repeated validation run
+(thresholds file written 20:04:38 -0400).
+2026-10-07 20:06 -0400 (local session): Part 8 FROZEN; next: ask the user for permission to download the test archive.

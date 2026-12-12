@@ -1,0 +1,38 @@
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+method & mit2sv & sv2mit & mit2inc & sv2inc & inc2mit & inc2sv & pooled\\
+\midrule
+\multicolumn{8}{@{}l}{\textit{threshold 0.25 (prevalence 0.70, 0.51, 0.52, 0.52, 0.51, 0.70)}}\\
+matched consumer & +0.585 & +0.430 & +0.516 & +0.510 & +0.431 & +0.591 & +0.511\\
+status quo (annotation-trained) & +0.585 & +0.415 & +0.521 & +0.512 & +0.418 & +0.589 & +0.507\\
+status quo, recalibrated & +0.584 & +0.430 & +0.527 & +0.516 & +0.422 & +0.585 & +0.510\\
+matched, recalibrated & +0.584 & +0.434 & +0.523 & +0.515 & +0.435 & +0.590 & +0.513\\
+safe choice & +0.586 & +0.431 & +0.527 & +0.523 & +0.424 & +0.587 & +0.513\\
+treat all & +0.570 & +0.348 & +0.469 & +0.469 & +0.348 & +0.570 & +0.462\\
+end-to-end CNN (fixed decision) & +0.604 & +0.368 & +0.517 & +0.517 & +0.368 & +0.604 & +0.496\\
+real-output consumer on annotation & +0.677 & +0.510 & +0.579 & +0.570 & +0.511 & +0.678 & +0.587\\
+annotation-trained consumer on annotation & +0.677 & +0.510 & +0.601 & +0.599 & +0.511 & +0.678 & +0.596\\
+\midrule
+\multicolumn{8}{@{}l}{\textit{threshold 0.5 (prevalence 0.70, 0.51, 0.52, 0.52, 0.51, 0.70)}}\\
+matched consumer & +0.478 & +0.303 & +0.442 & +0.409 & +0.314 & +0.459 & +0.401\\
+status quo (annotation-trained) & +0.472 & +0.258 & +0.390 & +0.359 & +0.261 & +0.447 & +0.365\\
+status quo, recalibrated & +0.477 & +0.297 & +0.431 & +0.396 & +0.310 & +0.453 & +0.394\\
+matched, recalibrated & +0.478 & +0.314 & +0.419 & +0.383 & +0.327 & +0.463 & +0.397\\
+safe choice & +0.479 & +0.308 & +0.433 & +0.413 & +0.315 & +0.455 & +0.401\\
+treat all & +0.356 & +0.021 & +0.203 & +0.203 & +0.021 & +0.356 & +0.193\\
+end-to-end CNN (fixed decision) & +0.570 & +0.292 & +0.489 & +0.489 & +0.292 & +0.570 & +0.450\\
+real-output consumer on annotation & +0.677 & +0.412 & +0.559 & +0.533 & +0.488 & +0.678 & +0.558\\
+annotation-trained consumer on annotation & +0.677 & +0.510 & +0.601 & +0.599 & +0.511 & +0.678 & +0.596\\
+\midrule
+\multicolumn{8}{@{}l}{\textit{threshold 0.75 (prevalence 0.70, 0.51, 0.52, 0.52, 0.51, 0.70)}}\\
+matched consumer & +0.190 & +0.094 & +0.365 & +0.093 & +0.082 & +0.140 & +0.161\\
+status quo (annotation-trained) & +0.168 & \textminus{}0.168 & +0.047 & \textminus{}0.064 & \textminus{}0.172 & +0.040 & \textminus{}0.025\\
+status quo, recalibrated & +0.222 & +0.051 & +0.311 & +0.165 & +0.109 & +0.161 & +0.170\\
+matched, recalibrated & +0.218 & +0.043 & +0.314 & +0.154 & +0.119 & +0.196 & +0.174\\
+safe choice & +0.181 & +0.062 & +0.308 & +0.139 & +0.087 & +0.155 & +0.155\\
+treat all & \textminus{}0.289 & \textminus{}0.957 & \textminus{}0.594 & \textminus{}0.594 & \textminus{}0.957 & \textminus{}0.289 & \textminus{}0.613\\
+end-to-end CNN (fixed decision) & +0.469 & +0.065 & +0.404 & +0.404 & +0.065 & +0.469 & +0.313\\
+real-output consumer on annotation & +0.335 & +0.080 & +0.514 & +0.179 & +0.115 & +0.471 & +0.282\\
+annotation-trained consumer on annotation & +0.677 & +0.510 & +0.601 & +0.599 & +0.511 & +0.678 & +0.596\\
+\bottomrule
+\end{tabular}

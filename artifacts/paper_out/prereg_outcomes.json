@@ -1,0 +1,62 @@
+[
+ {
+  "h": "H1",
+  "text": "segmentation: audio beyond geometry $ZW-$geom$>0$, CI excludes 0, $\\ge+0.10$, every dataset",
+  "observed": "+0.14, +0.18, +0.23",
+  "ok": true
+ },
+ {
+  "h": "H2",
+  "text": "placebo$-Z$ never significantly above 0 (all steps, all datasets)",
+  "observed": "no violation",
+  "ok": true
+ },
+ {
+  "h": "H3",
+  "text": "segmentation: $ZW-$placebo$>0$ (CI excludes 0) and placebo$-$geom not $>0$, every dataset",
+  "observed": "+0.22 / -0.08, +0.21 / -0.03, +0.24 / -0.01",
+  "ok": true
+ },
+ {
+  "h": "H4",
+  "text": "finding (rec.): $ZW-Z<+0.05$, every dataset",
+  "observed": "-0.039, +0.021, -0.009",
+  "ok": true
+ },
+ {
+  "h": "H5",
+  "text": "diagnosis: sites are new evidence on SPRSound and CirCor ($ZW-Z$ and $ZW-$placebo $>0$, CIs exclude 0)",
+  "observed": "-0.022/-0.012, +0.081/+0.090",
+  "ok": false
+ },
+ {
+  "h": "H6",
+  "text": "CirCor diagnosis: sites$-$conf$>0$, CI excludes 0",
+  "observed": "+0.075 [+0.03, +0.13]",
+  "ok": true
+ },
+ {
+  "h": "H7",
+  "text": "finding: conf$-$floor $>0$ CirCor, $<0$ SPRSound (CIs exclude 0), CI includes 0 ICBHI",
+  "observed": "CirCor +0.05, SPRSound -0.29, ICBHI -0.01 [-0.14, +0.10]",
+  "ok": false
+ },
+ {
+  "h": "H8",
+  "text": "substitution: diagnosis cost $\\le0.03$ and changed $<8\\%$ on ICBHI, CirCor; cost $\\ge0.07$ and changed $>12\\%$ on SPRSound",
+  "observed": "ICBHI +0.001 / 1.6\\%, SPRSound +0.150 / 30.2\\%, CirCor +0.022 / 6.2\\%",
+  "ok": true
+ },
+ {
+  "h": "H9",
+  "text": "every dataset: $>30\\%$ of annotated cycles unreached and delivered findings fall by $>0.20$",
+  "observed": "46\\% / 0.20, 69\\% / 0.54, 55\\% / 0.51",
+  "ok": true
+ },
+ {
+  "h": "H10",
+  "text": "SPRSound finding head retrained without class weights: conf$-$floor $>0$ (rec. and cycle, CIs exclude 0) and repair $Z-$conf $<+0.05$",
+  "observed": "conf$-$floor +0.01 / +0.06; $Z-$conf -0.026",
+  "ok": false
+ }
+]

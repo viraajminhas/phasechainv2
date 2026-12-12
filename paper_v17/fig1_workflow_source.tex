@@ -1,0 +1,59 @@
+\documentclass{article}
+\pagestyle{empty}
+\usepackage{times}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,decorations.pathreplacing,calc,fit,backgrounds}
+\definecolor{realblue}{HTML}{1c5cab}
+\definecolor{annorange}{HTML}{c8322f}
+\definecolor{inkgrey}{HTML}{6b6a66}
+\begin{document}
+\begin{tikzpicture}[font=\scriptsize, >={Stealth[length=4pt]},
+  box/.style={draw, rounded corners=2pt, minimum height=0.56cm, align=center, inner sep=2.2pt},
+  real/.style={box, draw=realblue, fill=realblue!8, thick},
+  ann/.style={box, draw=annorange, fill=annorange!8, thick, dashed},
+  con/.style={box, draw=inkgrey, fill=black!4, minimum width=1.35cm},
+  use/.style={box, fill=black!3, text width=2.45cm, minimum height=1.15cm, align=center, anchor=north},
+  lab/.style={font=\tiny, align=center, text=inkgrey},
+  rowno/.style={font=\scriptsize\bfseries, text=inkgrey}]
+\node[box] (rec) at (0.1,0) {record};
+\node[box, right=0.28cm of rec] (seg) {segment\\events};
+\node[box, right=0.28cm of seg] (lab) {label\\events};
+\node[con, right=1.05cm of lab] (con) {consumer};
+\node[right=0.25cm of con, align=center] (out) {record\\label};
+\draw[->] (rec) -- (seg); \draw[->] (seg) -- (lab);
+\draw[->, realblue, thick] (lab) -- node[above, lab, text=realblue]{real output} (con);
+\draw[->] (con) -- (out);
+\node[ann, below=0.3cm of lab] (annb) {annotation};
+\draw[->, annorange, thick, dashed] (annb.east) -| node[pos=0.78, right, lab, text=annorange]{swapped in} (con.south);
+\node[rowno] at (-0.55,0) {1};
+\begin{scope}[yshift=-2.45cm]
+\node[rowno] at (-0.55,0.1) {2};
+\foreach \x/\name/\cread/\col/\verdict in {
+  1.2/textbook credit/{reads real, then annotation}/realblue/too low: false ceiling,
+  3.95/matched credit/{each consumer reads its own input}/inkgrey/the true value,
+  6.7/annotation-trained credit/{reads real, then annotation}/annorange/too high: over-credit}{
+  \node[font=\scriptsize\bfseries, text=\col] at (\x,0.75) {\name};
+  \node[lab] at (\x,0.42) {\cread};
+  \node[lab] at (\x,-0.55) {\verdict};
+}
+\node[con, draw=realblue, fill=realblue!10, minimum width=1.1cm] at (1.2,0) {trained on\\real output};
+\node[con, draw=realblue, fill=realblue!10, minimum width=1.05cm] at (3.25,0) {trained on\\real output};
+\node[con, draw=annorange, fill=annorange!10, minimum width=1.05cm] at (4.65,0) {trained on\\annotation};
+\node[con, draw=annorange, fill=annorange!10, minimum width=1.1cm] at (6.7,0) {trained on\\annotation};
+\end{scope}
+\begin{scope}[yshift=-3.95cm]
+\draw[->, thick] (-0.1,0) -- (8.1,0);
+\foreach \x/\c/\t in {1.2/realblue/textbook, 3.95/inkgrey/matched, 6.7/annorange/annotation-trained} {\draw[\c, thick] (\x,-0.09) -- (\x,0.09); \node[above, font=\tiny, text=\c] at (\x,0.1) {\t};}
+\draw[decorate, decoration={brace, mirror, amplitude=3pt}] (1.2,-0.14) -- (3.95,-0.14) node[midway, below=3pt, align=center] {under-credit\\[-1pt]\tiny = true value $\times$ (1 $-$ reliability)};
+\draw[decorate, decoration={brace, mirror, amplitude=3pt}] (3.95,-0.14) -- (6.7,-0.14) node[midway, below=3pt, align=center] {over-credit\\[-1pt]\tiny = what retraining the consumer buys};
+\node[rowno] at (-0.55,-0.3) {3};
+\end{scope}
+\begin{scope}[yshift=-5.55cm]
+\node[rowno] at (-0.55,-0.3) {4};
+\node[use] at (1.2,0.3) {\textbf{Train}: deploy the consumer that scores better on development patients};
+\node[use] at (3.95,0.3) {\textbf{Attribute}: matched credit beside textbook credit; a wide gap is a false ceiling};
+\node[use] at (6.7,0.3) {\textbf{Decide}: compare with an \mbox{end-to-end} model before buying annotation};
+\end{scope}
+\end{tikzpicture}
+
+\end{document}

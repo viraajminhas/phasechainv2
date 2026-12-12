@@ -1,0 +1,186 @@
+% A0 portrait poster for the IEEE BIBM 2026 Undergraduate and High School Symposium (board: 4 ft x 4 ft; A0 portrait fits).
+% Compile from paper_v17/: pdflatex poster.tex   (numbers come from the same macro files as the paper;
+% poster_fig_*.pdf are the paper's figures regenerated with FIG_SCALE=1.8)
+\documentclass[final]{beamer}
+\usepackage[size=a0,orientation=portrait,scale=1.2]{beamerposter}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,decorations.pathreplacing}
+\definecolor{realblue}{HTML}{1c5cab}
+\definecolor{annorange}{HTML}{c8322f}
+\definecolor{inkgrey}{HTML}{6b6a66}
+\usepackage{graphicx}
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\definecolor{ink}{HTML}{111111}
+\definecolor{navy}{HTML}{1C3F6E}
+\definecolor{blue}{HTML}{1C5CAB}
+\definecolor{orange}{HTML}{C8322F}
+\definecolor{paper}{HTML}{FFFFFF}
+\definecolor{panel}{HTML}{F3F4F6}
+\setbeamercolor{background canvas}{bg=paper}
+\setbeamercolor{block title}{fg=paper,bg=navy}
+\setbeamercolor{block body}{fg=ink,bg=panel}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{item}{fg=navy}
+\setbeamercolor{enumerate item}{fg=navy}
+\setbeamerfont{block title}{size=\Large,series=\bfseries}
+\setbeamerfont{block body}{size=\normalsize}
+\setbeamertemplate{block begin}{
+  \par\vskip\medskipamount
+  \begin{beamercolorbox}[colsep*=.75ex,dp=1ex,leftskip=1ex]{block title}\usebeamerfont*{block title}\insertblocktitle\end{beamercolorbox}
+  {\parskip0pt\par}\usebeamerfont{block body}
+  \begin{beamercolorbox}[colsep*=.75ex,sep=1ex,vmode]{block body}}
+\setbeamertemplate{block end}{\end{beamercolorbox}\vskip\smallskipamount}
+\newcommand{\ci}[2]{{\small[#1,\,#2]}}
+\input{numbers}\input{numbers_repair}\input{numbers_repair_orig}\input{numbers_method}\input{numbers_edt}\input{numbers_e8}
+\input{numbers_crossfit}\input{numbers_scorecard}\input{numbers_prereg}\input{numbers_design}\input{numbers_compose}
+\input{numbers_compose_extra}\input{numbers_external}\input{numbers_explore}\input{numbers_hf}\input{numbers_hf_extra}
+\input{numbers_hf_robust}\input{numbers_transfer}\input{numbers_posthoc}\input{numbers_part10}\input{numbers_part10_extra}
+\input{numbers_part10_posthoc}\input{numbers_part11}\input{numbers_part11_derived}\input{numbers_part12}\input{numbers_part13}
+\input{numbers_posthoc13}\input{numbers_part14}\input{numbers_part15}\input{numbers_part16}\input{numbers_posthoc_v15}\input{numbers_part17}\input{numbers_part19}\input{numbers_part20}\input{numbers_part21}
+\input{numbers_part22}\input{numbers_part23}
+
+\begin{document}
+\begin{frame}[t]
+\vspace{-0.5cm}
+\begin{beamercolorbox}[wd=\paperwidth,sep=1.2cm,leftskip=2cm,rightskip=2cm]{block title}
+  {\fontsize{74}{84}\selectfont\bfseries PhaseChain: Step-Level Attribution and Matched Training\\ for Auscultation and ECG Pipelines}\\[0.9cm]
+  {\fontsize{42}{50}\selectfont Viraaj Minhas \quad\textnormal{High school student, Green Level High School, Cary, North Carolina, USA \quad viraajminhas2009@gmail.com}}\\[0.4cm]
+  {\fontsize{34}{40}\selectfont IEEE BIBM 2026 Undergraduate and High School Symposium, Dallas, 3 December 2026}
+\end{beamercolorbox}
+\vspace{0.5cm}
+
+\begin{columns}[t]
+% ---------------------------------------------------------------- column 1
+\begin{column}{0.315\paperwidth}
+
+\begin{block}{The problem}
+Clinical AI systems are often \textbf{pipelines}: one model finds events in a signal, another labels each event with a \textbf{finding} (a crackle, a wheeze, an ectopic beat), and a downstream model, the \textbf{consumer}, turns the findings into a record-level diagnosis.
+
+\medskip
+Two habits shape how such pipelines are built:
+\begin{itemize}
+  \item their parts are \textbf{trained on annotated inputs}, although in use each part receives its upstream's imperfect output;
+  \item their errors are attributed by \textbf{ceiling analysis}: replace one step's output with the annotation, re-run the rest with the consumer fixed, and credit the step whose substitution corrects the most errors. That credit decides where annotation money goes.
+\end{itemize}
+Both habits ignore \textbf{what the consumer was trained on}.
+\end{block}
+
+\begin{block}{A false ceiling, in numbers}
+We ported a lung-sound pipeline from adults to children. Record accuracy on held-out children:
+\begin{center}\setlength{\tabcolsep}{8pt}\resizebox{0.92\linewidth}{!}{%
+\begin{tabular}{@{}lr@{}}
+\toprule
+Consumer trained on real output, reading real output & \PcAccSrcHS\\
+\quad its sensitivity to abnormal children & \PcAbnSrcHS\\
+Consumer trained on annotation, reading real output & \PvAccPerfRealHS\\
+Findings step: textbook credit & \PcCreditLabHS\\
+Findings step: \textbf{matched credit} (true value) & \PcCreditLabRefitHS\\
+Findings step: annotation-trained credit & \PcCperfLabHS\\
+Gain from re-annotating findings on every child & \PcGainLabFullHS\\
+\quad sensitivity to abnormal children after it & \PcAbnLabHS\\
+Gain from re-annotating boundaries & \PcGainSegFullHS\\
+\bottomrule
+\end{tabular}}
+\end{center}
+The pipeline looked \PcAccSrcHS{} accurate but flagged \PcAbnSrcHS{} of the abnormal children. Ceiling analysis said findings were worth \PcCreditLabHS{}, so annotation would have gone elsewhere. The consumer had learned to \emph{ignore} a step that no longer worked, so perfect findings looked worthless. Re-annotating them was the step that paid.
+\end{block}
+
+\begin{block}{Three ways to credit a step}
+\begin{center}
+% the shared figure is drawn at paper font sizes and then scaled as a whole, so its proportions match the paper
+{\renewcommand{\scriptsize}{\fontsize{7}{8}\selectfont}\renewcommand{\tiny}{\fontsize{5}{6}\selectfont}\renewcommand{\small}{\fontsize{8}{9}\selectfont}%
+\resizebox{\linewidth}{!}{%
+\input{fig1_body}}}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Textbook credit}: the consumer trained on the pipeline's real output (blue) reads both inputs, as a deployed system would.
+  \item \textbf{Annotation-trained credit}: the consumer trained on annotation (red) reads both, as a benchmark-trained system would.
+  \item \textbf{Matched credit}: each input gets the consumer trained for it. This is what annotating the step perfectly is truly worth once the consumer may adapt.
+\end{itemize}
+All three are \emph{executed}: computed by re-running the pipeline and refitting the consumers on held-out patients. PhaseChain then trains with the better consumer, attributes with the matched credit beside the textbook one, and decides against an end-to-end model before annotation is bought.
+\end{block}
+
+
+
+\end{column}
+% ---------------------------------------------------------------- column 2
+\begin{column}{0.315\paperwidth}
+
+\begin{block}{What always holds}
+If each consumer is the best one for the data it was trained on:
+\begin{enumerate}
+  \item Ceiling analysis gives only a \textbf{bound}: the textbook credit is never above the matched credit, and the annotation-trained credit never below it.
+  \item On the real pipeline, the consumer trained on real output beats the one trained on annotation by \textbf{exactly the over-credit}: that gap is what retraining the consumer buys.
+\end{enumerate}
+\textbf{Why: regression dilution.} A consumer trained on a noisy step learns to trust it less, just as a regression slope fitted on a noisy measurement shrinks toward zero (Spearman, 1904). In the simplest case the textbook credit equals the true value times the step's \emph{reliability}, the annotation-trained credit equals the true value divided by it, and the true value is their geometric mean.
+\end{block}
+
+\begin{block}{Ceiling analysis against the true value}
+\begin{center}
+\includegraphics[width=0.84\linewidth]{poster_fig_credits.pdf}
+\end{center}
+Fifteen settings, thirteen of them transfers (three lung-sound populations, three ECG databases); record accuracy on held-out patients. Open circles, the textbook credits, fall below the line: under-credit. Triangles, the annotation-trained credits, rise above it: over-credit. The matched credit is the true value, on the diagonal.
+\end{block}
+
+\begin{block}{How the evidence was produced}
+\begin{itemize}
+  \item 23 experiments, each frozen in a timestamped pre-registration with a code hash \emph{before} its outcome data were read, and scored once.
+  \item Every model and decision built without the scored patients; 95\% intervals over patients and seeds.
+  \item Seven public datasets: SPRSound, HF\_Lung\_V1, ICBHI 2017, CirCor, MIT-BIH Arrhythmia, MIT-BIH Supraventricular Arrhythmia and INCART.
+  \item \ScoreTotal{} pre-registered tests, \ScorePassed{} passed; every one listed with its outcome in the supplement.
+\end{itemize}
+\end{block}
+
+\begin{block}{Take-aways}
+\begin{enumerate}
+  \item Train a pipeline's downstream model, and credit its steps, on what those steps actually produce.
+  \item Ceiling analysis is a bound, not a measurement: a step the consumer has learned to ignore can look worthless.
+  \item Pick the consumer on a small development set: it kept the gains and avoided the losses.
+  \item The matched credit prices perfect annotation; a step that cannot learn from annotation is over-valued.
+\end{enumerate}
+\end{block}
+
+\end{column}
+% ---------------------------------------------------------------- column 3
+\begin{column}{0.315\paperwidth}
+
+\begin{block}{Pre-registered results (held-out patients)}
+\begin{center}\includegraphics[width=0.78\linewidth]{fig_results.pdf}\end{center}
+Dot: estimate; bar: 95\% interval; grey: where the test would fail. \ScoreTotal{} tests in all, \ScorePassed{} passed, every one listed in the supplement.
+\end{block}
+
+\begin{block}{A safe choice of consumer}
+Matched training gains the over-credit gap (\PcBracketHiLabHS{} from adults to children, \PhEOne{} in ECG; near zero where the step still works).
+
+\medskip
+\textbf{Rule:} deploy whichever consumer scores better on the development patients.
+\begin{itemize}
+  \item \PvSafeMinusSq{} accuracy over the status quo across \PvSafeRuns{} runs (post hoc), never worse than \PvSafeWorstLoss{} in any direction;
+  \item pre-registered on the weakened ECG detectors (KS, \PkSOne) and with INCART (GS, \PwSOne); in net benefit, a clinical currency, still non-inferior to a recalibrated status quo (B3, \PnNThree), though most of matched training's own gain there was calibration.
+\end{itemize}
+\end{block}
+
+\begin{block}{When the bottleneck moves}
+\begin{center}
+\includegraphics[width=0.72\linewidth]{poster_fig_dose.pdf}
+\end{center}
+The ECG beat detector was weakened on purpose to keep 50, 30, 20 or 10\% of its beats. Once detection was the bottleneck, the matched-credit rule (chosen on development patients) named it in \PvDetShareFifty, \PvDetShareThirty, \PvDetShareTwenty{} and \PvDetShareTen\% of runs and beat always re-annotating findings by \PkKOne{} (KA); the textbook rule did at least as well.
+\end{block}
+
+\begin{block}{The theory at a known reliability}
+\begin{center}
+\includegraphics[width=0.44\linewidth]{poster_fig_known.pdf}
+\end{center}
+Known reliability: real annotations and labels of five populations plus noise sized to a chosen reliability. Least squares (left): identities within 0.01. Logistic (right): the direction, not the sizes. A follow-up: with 30\% of labels flipped both slopes reach the law's 1 (pass); the regularizer moves only the over-credit side (pass); the sizes still miss (fail).
+\end{block}
+
+
+
+\end{column}
+\end{columns}
+\end{frame}
+\end{document}

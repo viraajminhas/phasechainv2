@@ -1,0 +1,29 @@
+{
+ "hypotheses": [
+  {
+   "h": "R1",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "R2",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "R3",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "R4",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "R5",
+   "tested": true,
+   "ok": true
+  }
+ ]
+}

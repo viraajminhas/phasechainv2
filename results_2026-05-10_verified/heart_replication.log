@@ -1,141 +1,0 @@
-===STEP 1/5: Train heart pipeline seed 123 ===
-W0509 16:43:36.085000 592 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 16:43:40.892000 31008 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 16:43:45.586000 34752 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 16:43:50.327000 32680 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\loops\fit_loop.py:534: Found 212 module(s) in eval mode at the start of training. This may lead to unexpected behavior during training. If this is intentional, you can ignore this warning.
-`Trainer.fit` stopped: `max_epochs=50` reached.
-Epoch 49/49 ---------------- 158/158 0:01:02 •       2.56it/s v_num: 0.000     
-                                     0:00:00                  train/loss_step: 
-                                                              0.021 val/loss:  
-                                                              2.438            
-                                                              val/finding_acc: 
-                                                              0.842            
-                                                              train/loss_epoch:
-                                                              0.070            
-
-Final val metrics:
-  val/loss: 2.4375
-  val/diag_acc: 0.8417
-  val/finding_acc: 0.8425
-  val/quality_acc: 1.0000
-
-===STEP 2/5: Train heart pipeline seed 456 ===
-W0509 17:49:25.027000 34864 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 17:49:29.774000 26092 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 17:49:34.498000 10188 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 17:49:39.244000 32948 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\loops\fit_loop.py:534: Found 212 module(s) in eval mode at the start of training. This may lead to unexpected behavior during training. If this is intentional, you can ignore this warning.
-`Trainer.fit` stopped: `max_epochs=50` reached.
-Epoch 49/49 ---------------- 158/158 0:00:59 •       2.65it/s v_num: 0.000     
-                                     0:00:00                  train/loss_step: 
-                                                              0.015 val/loss:  
-                                                              2.692            
-                                                              val/finding_acc: 
-                                                              0.856            
-                                                              train/loss_epoch:
-                                                              0.046            
-
-Final val metrics:
-  val/loss: 2.6925
-  val/diag_acc: 0.8386
-  val/finding_acc: 0.8561
-  val/quality_acc: 0.9984
-
-===STEP 3/5: Pre-compute heart ensemble features ===
-
-Processing test split...
-ensemble (M=3):   0%|          | 0/40 [00:00<?, ?it/s]W0509 19:00:00.891000 34348 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 19:00:05.636000 17524 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 19:00:10.321000 18296 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 19:00:15.480000 12400 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-ensemble (M=3):   2%|2         | 1/40 [00:21<14:12, 21.85s/it]ensemble (M=3):   5%|5         | 2/40 [00:23<06:29, 10.24s/it]ensemble (M=3):   8%|7         | 3/40 [00:26<04:00,  6.50s/it]ensemble (M=3):  10%|#         | 4/40 [00:27<02:49,  4.70s/it]ensemble (M=3):  12%|#2        | 5/40 [00:29<02:10,  3.72s/it]ensemble (M=3):  15%|#5        | 6/40 [00:31<01:46,  3.13s/it]ensemble (M=3):  18%|#7        | 7/40 [00:33<01:31,  2.76s/it]ensemble (M=3):  20%|##        | 8/40 [00:35<01:20,  2.52s/it]ensemble (M=3):  22%|##2       | 9/40 [00:37<01:13,  2.36s/it]ensemble (M=3):  25%|##5       | 10/40 [00:39<01:07,  2.24s/it]ensemble (M=3):  28%|##7       | 11/40 [00:42<01:03,  2.20s/it]ensemble (M=3):  30%|###       | 12/40 [00:44<01:00,  2.17s/it]ensemble (M=3):  32%|###2      | 13/40 [00:46<00:57,  2.11s/it]ensemble (M=3):  35%|###5      | 14/40 [00:48<00:54,  2.09s/it]ensemble (M=3):  38%|###7      | 15/40 [00:50<00:51,  2.06s/it]ensemble (M=3):  40%|####      | 16/40 [00:52<00:48,  2.04s/it]ensemble (M=3):  42%|####2     | 17/40 [00:54<00:46,  2.02s/it]ensemble (M=3):  45%|####5     | 18/40 [00:56<00:44,  2.02s/it]ensemble (M=3):  48%|####7     | 19/40 [00:58<00:42,  2.03s/it]ensemble (M=3):  50%|#####     | 20/40 [01:00<00:40,  2.01s/it]ensemble (M=3):  52%|#####2    | 21/40 [01:02<00:38,  2.00s/it]ensemble (M=3):  55%|#####5    | 22/40 [01:04<00:36,  2.00s/it]ensemble (M=3):  57%|#####7    | 23/40 [01:06<00:34,  2.01s/it]ensemble (M=3):  60%|######    | 24/40 [01:08<00:32,  2.00s/it]ensemble (M=3):  62%|######2   | 25/40 [01:10<00:29,  1.99s/it]ensemble (M=3):  65%|######5   | 26/40 [01:12<00:28,  2.02s/it]ensemble (M=3):  68%|######7   | 27/40 [01:14<00:26,  2.05s/it]ensemble (M=3):  70%|#######   | 28/40 [01:16<00:24,  2.02s/it]ensemble (M=3):  72%|#######2  | 29/40 [01:18<00:22,  2.01s/it]ensemble (M=3):  75%|#######5  | 30/40 [01:20<00:19,  1.99s/it]ensemble (M=3):  78%|#######7  | 31/40 [01:22<00:18,  2.00s/it]ensemble (M=3):  80%|########  | 32/40 [01:24<00:15,  1.99s/it]ensemble (M=3):  82%|########2 | 33/40 [01:26<00:13,  1.98s/it]ensemble (M=3):  85%|########5 | 34/40 [01:28<00:12,  2.01s/it]ensemble (M=3):  88%|########7 | 35/40 [01:30<00:10,  2.01s/it]ensemble (M=3):  90%|######### | 36/40 [01:32<00:08,  2.00s/it]ensemble (M=3):  92%|#########2| 37/40 [01:34<00:05,  2.00s/it]ensemble (M=3):  95%|#########5| 38/40 [01:36<00:04,  2.01s/it]ensemble (M=3):  98%|#########7| 39/40 [01:38<00:01,  1.99s/it]ensemble (M=3): 100%|##########| 40/40 [01:39<00:00,  1.91s/it]ensemble (M=3): 100%|##########| 40/40 [01:39<00:00,  2.50s/it]
-  638 recordings processed
-
-Saved 3162 recordings to step_labels/circor_ensemble_features.npz  (2.2 MB)
-
-===STEP 4/5: Train heart cycle-head PRM with ensemble features ===
-W0509 19:02:05.063000 10716 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\utilities\model_summary\model_summary.py:242: Precision bf16-mixed is not supported by the model summary.  Estimated model size in MB will not be accurate. Using 32 bits instead.
-+--------------------------------------------------------------+
-|   | Name      | Type                | Params | Mode  | FLOPs |
-|---+-----------+---------------------+--------+-------+-------|
-| 0 | _pipeline | PhaseVerifyPipeline | 95.1 M | eval  |     0 |
-| 1 | prm       | AuscultPRM          |  538 K | train |     0 |
-+--------------------------------------------------------------+
-Trainable params: 538 K                                                        
-Non-trainable params: 95.1 M                                                   
-Total params: 95.7 M                                                           
-Total estimated model params size (MB): 382                                    
-Modules in train mode: 21                                                      
-Modules in eval mode: 249                                                      
-Total FLOPs: 0                                                                 
-W0509 19:02:10.203000 12464 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 19:02:15.015000 33924 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 19:02:19.730000 19036 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 19:02:24.488000 10576 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-C:\Users\viraa\envs\phasechain-py311\Lib\site-packages\lightning\pytorch\loops\fit_loop.py:534: Found 249 module(s) in eval mode at the start of training. This may lead to unexpected behavior during training. If this is intentional, you can ignore this warning.
-`Trainer.fit` stopped: `max_epochs=20` reached.
-Epoch 19/19 ---------------- 40/40 0:04:03 • 0:00:00 0.18it/s v_num: 0.000     
-                                                              train/prm_loss_s…
-                                                              0.342            
-                                                              val/prm_loss:    
-                                                              0.366            
-                                                              val/prm_cycle_lo…
-                                                              0.227            
-                                                              train/prm_loss_e…
-                                                              0.347            
-
-===STEP 5/5: Run AUROC selective classification eval on heart ===
-Loading pipeline: checkpoints/circor_v2_seed42/best-epoch06.ckpt
-[load_pipeline] using checkpoint architecture: lora_r=0, num_layers=1
-Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 13119.56it/s]
-[transformers] [1mASTModel LOAD REPORT[0m from: MIT/ast-finetuned-audioset-10-10-0.4593
-Key                         | Status     |  | 
-----------------------------+------------+--+-
-classifier.layernorm.bias   | UNEXPECTED |  | 
-classifier.layernorm.weight | UNEXPECTED |  | 
-classifier.dense.bias       | UNEXPECTED |  | 
-classifier.dense.weight     | UNEXPECTED |  | 
-
-Notes:
-- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
-Loading PRM: checkpoints/circor_prm_ens_seed42/last.ckpt
-[load_prm] cycle_feature_dim=0  ensemble_feature_dim=3
-Loaded 3162 ensemble feature recordings
-
-Collecting per-cycle correctness + confidence sources...
-collect for AUROC:   0%|          | 0/40 [00:00<?, ?it/s]W0509 20:45:30.116000 3876 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 20:45:34.984000 30984 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 20:45:39.841000 31088 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 20:45:44.692000 31768 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-collect for AUROC:   2%|2         | 1/40 [00:20<13:37, 20.96s/it]collect for AUROC:   5%|5         | 2/40 [00:21<05:43,  9.04s/it]collect for AUROC:   8%|7         | 3/40 [00:22<03:13,  5.23s/it]collect for AUROC:  10%|#         | 4/40 [00:23<02:03,  3.43s/it]collect for AUROC:  12%|#2        | 5/40 [00:23<01:25,  2.44s/it]collect for AUROC:  15%|#5        | 6/40 [00:24<01:02,  1.84s/it]collect for AUROC:  18%|#7        | 7/40 [00:25<00:48,  1.46s/it]collect for AUROC:  20%|##        | 8/40 [00:25<00:38,  1.21s/it]collect for AUROC:  22%|##2       | 9/40 [00:26<00:32,  1.04s/it]collect for AUROC:  25%|##5       | 10/40 [00:27<00:27,  1.07it/s]collect for AUROC:  28%|##7       | 11/40 [00:27<00:24,  1.17it/s]collect for AUROC:  30%|###       | 12/40 [00:28<00:22,  1.24it/s]collect for AUROC:  32%|###2      | 13/40 [00:29<00:20,  1.30it/s]collect for AUROC:  35%|###5      | 14/40 [00:29<00:19,  1.34it/s]collect for AUROC:  38%|###7      | 15/40 [00:30<00:18,  1.38it/s]collect for AUROC:  40%|####      | 16/40 [00:31<00:17,  1.40it/s]collect for AUROC:  42%|####2     | 17/40 [00:31<00:16,  1.42it/s]collect for AUROC:  45%|####5     | 18/40 [00:32<00:15,  1.44it/s]collect for AUROC:  48%|####7     | 19/40 [00:33<00:14,  1.45it/s]collect for AUROC:  50%|#####     | 20/40 [00:33<00:14,  1.42it/s]collect for AUROC:  52%|#####2    | 21/40 [00:34<00:13,  1.43it/s]collect for AUROC:  55%|#####5    | 22/40 [00:35<00:12,  1.44it/s]collect for AUROC:  57%|#####7    | 23/40 [00:36<00:11,  1.46it/s]collect for AUROC:  60%|######    | 24/40 [00:36<00:10,  1.47it/s]collect for AUROC:  62%|######2   | 25/40 [00:37<00:10,  1.47it/s]collect for AUROC:  65%|######5   | 26/40 [00:38<00:09,  1.47it/s]collect for AUROC:  68%|######7   | 27/40 [00:38<00:08,  1.47it/s]collect for AUROC:  70%|#######   | 28/40 [00:39<00:08,  1.46it/s]collect for AUROC:  72%|#######2  | 29/40 [00:40<00:07,  1.46it/s]collect for AUROC:  75%|#######5  | 30/40 [00:40<00:06,  1.46it/s]collect for AUROC:  78%|#######7  | 31/40 [00:41<00:06,  1.46it/s]collect for AUROC:  80%|########  | 32/40 [00:42<00:05,  1.46it/s]collect for AUROC:  82%|########2 | 33/40 [00:42<00:04,  1.47it/s]collect for AUROC:  85%|########5 | 34/40 [00:43<00:04,  1.48it/s]collect for AUROC:  88%|########7 | 35/40 [00:44<00:03,  1.49it/s]collect for AUROC:  90%|######### | 36/40 [00:44<00:02,  1.49it/s]collect for AUROC:  92%|#########2| 37/40 [00:45<00:02,  1.49it/s]collect for AUROC:  95%|#########5| 38/40 [00:46<00:01,  1.49it/s]collect for AUROC:  98%|#########7| 39/40 [00:46<00:00,  1.49it/s]collect for AUROC: 100%|##########| 40/40 [00:47<00:00,  1.55it/s]collect for AUROC: 100%|##########| 40/40 [00:47<00:00,  1.19s/it]
-
-Total valid cycles: 11723  (correct=10267, incorrect=1456; ~14.95M paired comparisons)
-
-========== AUROC of confidence vs cycle correctness ==========
-         (higher = confidence ranks correct cycles above incorrect)
-  PRM_cycle                        AUROC=0.7490  95% CI (0.7352, 0.7634)
-  Softmax_max                      AUROC=0.5923  95% CI (0.5729, 0.6121)
-  SoftmaxTS_max(T=0.8)             AUROC=0.5963  95% CI (0.5771, 0.6162)
-  ENS_neg_entropy(M=3)             AUROC=0.7220  95% CI (0.7069, 0.7379)
-
-========== Paired bootstrap: PRM_cycle vs SoftmaxTS_max ==========
-  Observed delta (PRM - SoftmaxTS):     +0.1528
-  Bootstrap mean / std:                 +0.1529 / 0.0086
-  One-sided p-value (PRM > SoftmaxTS):  0.00010
-  Two-sided p-value:                    0.00010
-
-========== Paired bootstrap: PRM_cycle vs ENS_neg_entropy ==========
-  Observed delta (PRM - ENS):           +0.0270
-  One-sided p-value (PRM > ENS):        0.00010
-  Two-sided p-value:                    0.00010
-
-========== Paired bootstrap: ENS_neg_entropy vs SoftmaxTS_max ==========
-  Observed delta (ENS - SoftmaxTS):     +0.1258
-  One-sided p-value (ENS > SoftmaxTS):  0.00010
-  Two-sided p-value:                    0.00010
-
-Saved: results/circor_selective_classification.json
-
-===HEART REPLICATION COMPLETE===

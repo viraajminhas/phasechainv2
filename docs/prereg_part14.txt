@@ -1,0 +1,85 @@
+# Part 14 (FROZEN 2026-10-15 19:56 -0400): Matched training of neural consumers on two more datasets. Does a consumer trained on what its segmenter produces beat the annotation-trained consumer on the deployed pipeline?
+
+Code (all in the frozen hash below; the list is part14_gate.HASHED): run_heads14.py (runner: rehearsal and cf modes),
+score_part14.py (scorer with one-read marker, manifest and fixed-sequence tests), make_part14_tables.py,
+make_part14_rehearsal.py, freeze_part14.py, part14_gate.py, p14_run.bat; Part 11's runner run_misled.py (imported
+unchanged for the mixture-trained heads and the record-label read-out), Part 13's run_mca.py (ICBHI record label and
+pools), their imports, all unchanged since their freezes; pv3/*. The artifact fingerprint covers the original
+repository's aggregator, heads and ICBHI labels, the HF_Lung labels and features, the icbhi_rec build and the cached
+head epochs used (out/estar_hflung_audioset.json, out/estar_icbhi_audioset.json, out/estar_icbhi_audioset_det.json).
+Tests (not hashed): tests/test_part14.py (5 tests).
+
+## Disclosures
+1. Designed on 2026-10-15 after Parts 10-13 were read. The paper was reframed around consumer matching; the evidence
+   that matched training raises DEPLOYED ACCURACY was readings only: Part 11 (SPRSound; heads trained with the weakest
+   segmenter's output against status-quo heads, on that segmenter: +0.083, derived point; on the strongest, Q4 reading
+   +0.036 [+0.017, +0.059], not tested because Q3 failed), Part 12 (logistic-regression consumer, both transfer
+   directions: +0.229 [+0.192, +0.274]; adults to children +0.459, children to adults -0.000) and Part 13 (ICBHI:
+   accuracy -0.033 [-0.087, +0.009], log-loss +0.277 nats [+0.201, +0.352], tested only as non-inferiority). Part 14 is
+   the first pre-registered SUPERIORITY test of the training half, with neural consumers, on two datasets Part 11 did
+   not use. The Part 13 result (no accuracy gain on ICBHI with the linear consumer) was known when this was designed.
+2. Recipe: Part 11's, unchanged (run_misled.train_lrn, diag_on, the 0.5 mixture of annotated and segmenter cycles, the
+   seeds), except that only the 1/16 and full segmenters are trained (crossfit_two: Part 10's code restricted to those two
+   fractions, so the two segmenters are exactly Part 10's at those levels; checked by tests/test_part14.py) and Part 11's
+   detector and geometry readings are dropped. The heads trained with the mixture are the matched consumer (they see
+   the deployed segmenter's kind of output in half of their batches); a purely matched variant was not run.
+3. Head epochs: the cached status-quo E* of each dataset (HF_Lung 4, from Part 8's status-quo heads; ICBHI 8, from the
+   Part 1-6 heads, which predicted ICBHI's eight-class diagnosis, not this four-class label); the mixture-trained heads use
+   the detector-trained E* where it exists (ICBHI 9), otherwise the status-quo E* (HF_Lung has none). Nothing is tuned.
+4. Outcome pools: HF_Lung's Part-10 pools (train folder, 5 cluster groups; Part 10 and 12 outcomes were computed on these
+   recordings for other pipelines) and ICBHI's Part-13 pools (Part 13 outcomes were computed on these recordings for the
+   logistic-regression pipeline; no neural head was ever scored on the four-class ICBHI label). Seeds: ICBHI 5,
+   HF_Lung 3 (the larger dataset; Part 10 also used 3 HF_Lung seeds).
+5. Development evidence before this text: the rehearsal below (VALIDATION rows only).
+
+## Design (per dataset in {hflung, icbhi_rec}, seed, outer group g)
+FIT_g trains every model; OUT_g is scored. sq heads: status-quo heads on FIT_g's annotated cycles. lrn heads: mixture with
+the cross-fitted S_1/16 cycles. lrn1 heads: mixture with the cross-fitted S_1 cycles. Outcomes on OUT_g: sq on S_1/16 and
+S_1 cycles and on annotated cycles; lrn on S_1/16, S_1 and annotated cycles; lrn1 on S_1 and annotated cycles.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order H1, H2, H3: each is tested only if the previous one rejected)
+Statistic: per (dataset, seed, group) file, the mean over labelled outcome recordings of the per-recording contrast;
+   T = equal-weight mean of file means within a dataset, then the equal-weight mean of the two datasets. Bootstrap:
+   10,000 replicates; seeds and patients (HF_Lung clusters) resampled independently within each dataset; one-sided
+   p = (1 + replicates on the null side) / 10,001; intervals are the 2.5 and 97.5 percentiles.
+Guard (required for a pass): both datasets' point estimates on the hypothesised side (above -0.01 for H3).
+H1 (matched training, weakest segmenter): acc(lrn on S_1/16 cycles) - acc(sq on S_1/16 cycles) > 0. This is the lemma's
+   part (a), A(f_0, X) - A(f_j, X) = C_perf - D*, as a superiority test in accuracy.
+H2 (matched training, strongest segmenter): acc(lrn1 on S_1 cycles) - acc(sq on S_1 cycles) > 0.
+H3 (bracket, lower side): D* - C_own = acc(sq on annotated) - acc(lrn on annotated) > -0.01 (non-inferiority).
+
+## Rehearsal results (VALIDATION rows: {'hflung': 1010, 'icbhi_rec': 113} labelled recordings per dataset; seeds {'hflung': [42, 123], 'icbhi_rec': [42, 123, 456]}; seeds and patients resampled, crossed; every rehearsal file was produced by run_heads14.py and its imports exactly as hashed below; the scorer's test order and this text were completed after reading it)
+H1: +0.0402 [-0.0438, +0.1192], one-sided p 0.1885 (margin 0.00; hflung +0.0302, icbhi_rec +0.0501)
+H2: -0.0327 [-0.1228, +0.0529], one-sided p 0.7413 (margin 0.00; hflung -0.0594, icbhi_rec -0.0059)
+H3: -0.0265 [-0.1106, +0.0463], one-sided p 0.6081 (margin 0.01; hflung -0.0470, icbhi_rec -0.0059)
+Readings: acc_sq_lo +0.5035 [+0.3959, +0.6092] (hflung +0.5262, icbhi_rec +0.4808); acc_sq_hi +0.5442 [+0.4280, +0.6566] (hflung +0.5545, icbhi_rec +0.5339); acc_sq_orc +0.5405 [+0.4203, +0.6636] (hflung +0.5500, icbhi_rec +0.5310); acc_lrn_lo +0.5437 [+0.4723, +0.6071] (hflung +0.5564, icbhi_rec +0.5310); acc_lrn_hi +0.5805 [+0.5023, +0.6572] (hflung +0.6005, icbhi_rec +0.5605); acc_lrn_orc +0.5670 [+0.4761, +0.6490] (hflung +0.5970, icbhi_rec +0.5369); acc_lrn1_hi +0.5115 [+0.4253, +0.6227] (hflung +0.4950, icbhi_rec +0.5280); acc_lrn1_orc +0.5145 [+0.4203, +0.6358] (hflung +0.5010, icbhi_rec +0.5280); c_own +0.0232 [-0.0073, +0.0568] (hflung +0.0406, icbhi_rec +0.0059); c_perf +0.0370 [-0.0082, +0.0838] (hflung +0.0238, icbhi_rec +0.0501); d_star -0.0032 [-0.0877, +0.0841] (hflung -0.0064, icbhi_rec +0.0000); real_matched -0.0322 [-0.1079, +0.0646] (hflung -0.0614, icbhi_rec -0.0029); real_sq +0.0407 [+0.0088, +0.0804] (hflung +0.0282, icbhi_rec +0.0531); lrn_hi_minus_lrn1_hi +0.0689 [-0.0192, +0.1361] (hflung +0.1054, icbhi_rec +0.0324); abn_sq_lo +0.4148 [+0.2744, +0.5505] (hflung +0.3528, icbhi_rec +0.4769); abn_lrn_lo +0.4868 [+0.3576, +0.5764] (hflung +0.4459, icbhi_rec +0.5278).
+
+## Honest outcome statements, written in advance
+Incomplete run: if any frozen file cannot be produced after a logged crash fix, nothing is scored and the paper says so.
+H1 pass: on two more datasets, heads trained on the weak segmenter's output beat heads trained on annotated events on that
+   segmenter's output by X. H1 not rejected (or guard failed): matched training was not shown to raise deployed accuracy
+   with neural consumers; with Part 13 this leaves the accuracy gain shown only where the upstream output departs far from
+   annotation, and the paper says so; H2 and H3 are readings marked "not tested".
+H2 pass: the gain held with the strongest segmenter. Not rejected: the paper says the gain was not shown once the
+   segmenter is strong.
+H3 pass: the lower side of the bracket held for neural consumers in accuracy (within 0.01). Not rejected: reported with
+   its size.
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing dataset named.
+
+## Analysis plan
+p14_run.bat runs run_heads14.py cf for icbhi_rec (seeds 42, 123, 456, 789, 1234) and hflung (42, 123, 456). The runner
+is refused unless this Part reads "# Part 14 (FROZEN YYYY-MM-DD HH:MM +-hhmm" with a stamp not in the future and with
+the code hash, constants sha256 and artifact fingerprint below, PV3_TEST=1, the seeds equal the frozen list, no SCORED
+marker exists and no STARTED_heads14_<dataset> marker exists (a second launch needs PV3_CRASHFIX=1, which re-runs only
+missing, unreadable or wrongly stamped files). Each file is written atomically and stamped with the hash; outcomes are
+saved, never printed. Then score_part14.py once (refused unless frozen; checks every file before writing the one-read
+marker with the sha256 manifest; may be re-run only under PV3_CRASHFIX=1 while part14_summary.json does not exist), then
+make_part14_tables.py. Nothing else is re-run.
+Part-14 hash: 1ab0463c0f89
+Constants sha256: 2b32fd106e3fcb64275ca83992fa8fdd66c9a05485517f1c4f2a1cbf9398181d
+Artifact fingerprint: 80ca8d5d51ae
+
+## Log
+2026-10-15 (local session): Part 13 scored; paper reframed around consumer matching; Part-14 code written and tested
+locally (tests/test_part14.py, 5 tests); rehearsal launched (ICBHI 3 seeds, HF_Lung 2 seeds); this text.
+2026-10-15 19:56 -0400 (local session): Part 14 FROZEN; p14_run.bat launched after this commit.

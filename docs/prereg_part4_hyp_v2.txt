@@ -1,0 +1,77 @@
+## Amendments before the freeze (2026-10-06, local session; before any Part-4 head touched a test split)
+P1. Disclosure 3 is incomplete: a second validation pilot (seed 123, same protocol) gave detector-cycle
+    diagnosis sq 0.692, edt 0.791 (+0.100 [+0.035, +0.166]), jit 0.806 (edt minus jit -0.014, CI spans 0);
+    annotated cycles sq 0.820, edt 0.858, jit 0.872; random candidate sets sq 0.374, edt 0.787, jit 0.711
+    (edt minus jit +0.076*); median grids sq 0.137, edt 0.796, jit 0.697 (edt minus jit +0.100*). Both
+    pilots used a FIXED 5% boundary jitter, not the matched jitter of this Part (sigma matched per dataset:
+    ICBHI 0.50, SPRSound 1.00 x mean annotated duration, agreement target 0.323 achieved 0.284). The
+    sentence "every cycle set executed within 0.06 of the oracle" (METHOD_PLAN_STAGE2.md) held for seed 42
+    only and is withdrawn.
+P2. E2 is redefined around what both pilot seeds support (invariance over the space the repair searches)
+    and the old detector-cycle contrast becomes the reading E2c; E4 and E6 are reported, not scored
+    (E4 equals the E1 difference minus the E3 diagnosis difference and its threshold was anchored on a
+    test value; E6 depends on the Part-3 scorer); findings are scored on the F1 of Part 3 amendment A3.
+P3. A secondary encoder replication (E8) is added, specified here before it is run on the test split; the
+    internal replication CF1-CF3 is frozen separately as Part 5.
+P5. Dev-informed amendment of E2 (five-seed validation, SPRSound, 251 recordings, 42 patients, scorers on
+    FIT; run 2026-10-07 before the freeze; summary in paper_out_dev5/edt_summary.json on the GPU machine):
+    detector-cycle diagnosis edt minus sq +0.096 [+0.065, +0.128], 5/5 seeds > 0; over the 30 search
+    candidates edt minus jit +0.006 [-0.013, +0.026] (seeds -0.000, -0.025, -0.004, +0.028, +0.032), edt
+    minus det +0.047 [+0.025, +0.070] (5/5 > 0), edt minus sq +0.164; detector cycles edt minus det
+    -0.005, edt minus jit +0.013; fixed grid 0.801 vs edt 0.822. The pilot-based E2 (edt beats matched
+    jitter) is therefore not what the dev data support: matched boundary noise gives the same invariance
+    over the search space, while training on the detector's own cycles does not. E2 now tests the latter;
+    the edt-versus-jit contrast is the reading E2d. Part 5 CF2 (frozen earlier, edt minus jit on the
+    training pool) is unchanged and is expected to fail; it is reported as such.
+P4. The scoring code is frozen with this text: make_edt_tables.py prints a hash of its thresholds and
+    hypothesis text, which is quoted at the freeze (scoring hash __HASH__); test scoring refuses if the
+    quoted hash differs.
+
+## Confirmatory hypotheses (test splits)
+E1 (primary; the sole confirmatory claim at alpha 0.05). SPRSound diagnosis accuracy, detector+edt
+minus detector+sq: point >= +0.05, CI > 0, and all five seed-paired differences > 0. Guard: SPRSound
+diagnosis macro recall, detector+edt minus detector+sq >= -0.02 (point; its CI is reported); a guard miss
+fails E1. Power: P(CI > 0) about 0.75 to 0.9 at a true +0.08; P(all five seeds > 0) about 0.45 to 0.7 at a
+true +0.11 under seed-independent heads, so the sign clause may be binding. Outcome branch 1b: point and
+CI pass but one seed reverses: the mean gain holds on these patients but not uniformly over training
+draws; E1 is scored as a miss and the per-seed table is shown.
+E2 (mechanism: invariance over the search space needs more than the detector's own cycles; secondary;
+amended P5). SPRSound diagnosis accuracy averaged per recording over the 30 annotation-free non-detector
+candidates (identical cycle sets for every head within a seed), then over seeds: edt minus det, point
+>= +0.03, CI > 0 and all five seed-paired differences > 0; AND detector+edt minus detector+det >= -0.03
+(point). If the achieved jitter agreement differs from its target by more than 0.05, the jitter readings
+E2c and E2d are exploratory.
+E3 (no invariance cost; secondary). Every dataset, oracle+edt minus oracle+sq on diagnosis accuracy and on
+findings F1: point >= -0.03 and lower 95% bound >= -0.08.
+E5 (the repair is harmless to search-trained heads, unguarded; secondary). Every dataset, SC+edt without
+guard minus detector+edt on diagnosis: point >= -0.03 and lower 95% bound >= -0.08.
+E8 (encoder replication; secondary). SPRSound with the SAM encoder's frame features (heads sq and edt
+trained by the identical recipe and E* rule; finals on FIT; Part-3 scorer cells trained on SAM features):
+detector+edt minus detector+sq diagnosis accuracy, point >= +0.05 and CI > 0 (the per-seed signs are
+reported, not scored). __E8_STATUS__
+## Reported, not scored (readings in the stated order; descriptive otherwise)
+E2b. detector+edt minus detector+det: "the candidate family matters for the diagnosis" if CI > 0; "plain
+detector training beats the candidate family" if the whole CI is below 0; "plain detector training
+suffices for the diagnosis" if the whole CI lies within +/-0.08; otherwise inconclusive.
+E2d. Search-space accuracy (mean over the 30 candidates), edt minus jit: "the candidate family beats
+matched jitter over the search space" if CI > 0; "matched jitter beats the candidate family over the search
+space" if the whole CI is below 0; "matched boundary noise gives the same invariance over the search space"
+if the whole CI lies within +/-0.08; otherwise inconclusive.
+E2c. detector+edt minus detector+jit: "the candidate family helps even on the detector cycles" if CI > 0;
+"matched jitter beats the family on the detector cycles" if the whole CI is below 0; "on the detector
+cycles matched boundary noise suffices; invariance over the search space needs the candidate family" if
+the whole CI lies within +/-0.08; otherwise inconclusive.
+E4. SPRSound residual gap oracle+edt minus detector+edt, and the interaction [(oracle minus detector)
+under sq] minus [the same under edt], with CIs.
+E6. Findings F1, SC+guard+edt minus SC+guard+sq, every dataset, with CIs.
+E7. detector+edt minus grid on diagnosis: "cycles still matter for the diagnosis" if CI > 0; "the fixed
+grid beats the trained heads" if the whole CI is below 0; "the diagnosis does not need cycles" if the
+whole CI lies within +/-0.08; otherwise inconclusive.
+Also: the per-family accuracy and the worst family per head; the majority vote over the 31 candidates
+under sq and edt minus detector+sq; the constant and geometry-only floors; untrained grid periods per
+head; across-seed SD (ddof 0, labelled population SD) with the five per-seed values.
+Multiplicity: E1 is the only confirmatory primary at alpha 0.05; M1, M3, M4, M5, E2, E3, E5, and E8
+are secondary, read as a pre-registered pattern without correction; readings are descriptive.
+Limitations stated in advance: SC sees 9 views per recording and ZW 5; the "held-out" families are
+untrained grid periods, not unseen structure; there is no count- and coverage-diverse augmentation
+control; the oracle uses annotated cycles that may carry label geometry on SPRSound.

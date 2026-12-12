@@ -1,0 +1,322 @@
+\newcommand{\IcbhiRepairDetectorIou}{0.541}
+\newcommand{\IcbhiRepairRandomIou}{0.478}
+\newcommand{\IcbhiRepairGeomIou}{0.462}
+\newcommand{\IcbhiRepairZwIou}{0.640}
+\newcommand{\IcbhiRepairOracleIou}{1.000}
+\newcommand{\IcbhiRepairDetectorDeliv}{0.245}
+\newcommand{\IcbhiRepairRandomDeliv}{0.187}
+\newcommand{\IcbhiRepairGeomDeliv}{0.177}
+\newcommand{\IcbhiRepairZwDeliv}{0.314}
+\newcommand{\IcbhiRepairOracleDeliv}{0.464}
+\newcommand{\IcbhiRepairDetectorDiag}{0.929}
+\newcommand{\IcbhiRepairRandomDiag}{0.930}
+\newcommand{\IcbhiRepairGeomDiag}{0.932}
+\newcommand{\IcbhiRepairZwDiag}{0.930}
+\newcommand{\IcbhiRepairOracleDiag}{0.930}
+\newcommand{\IcbhiRepairZwDetectorIou}{+0.099}
+\newcommand{\IcbhiRepairZwDetectorIouLo}{+0.067}
+\newcommand{\IcbhiRepairZwDetectorIouHi}{+0.134}
+\newcommand{\IcbhiRepairZwDetectorIouSeedmin}{+0.09}
+\newcommand{\IcbhiRepairZwDetectorIouSeedmax}{+0.11}
+\newcommand{\IcbhiRepairZwDetectorIouSeeds}{+0.098, +0.096, +0.101, +0.088, +0.113}
+\newcommand{\IcbhiRepairZwDetectorDeliv}{+0.069}
+\newcommand{\IcbhiRepairZwDetectorDelivLo}{+0.042}
+\newcommand{\IcbhiRepairZwDetectorDelivHi}{+0.100}
+\newcommand{\IcbhiRepairZwDetectorDelivSeedmin}{+0.05}
+\newcommand{\IcbhiRepairZwDetectorDelivSeedmax}{+0.09}
+\newcommand{\IcbhiRepairZwDetectorDelivSeeds}{+0.048, +0.073, +0.078, +0.061, +0.086}
+\newcommand{\IcbhiRepairZwDetectorDiag}{+0.001}
+\newcommand{\IcbhiRepairZwDetectorDiagLo}{-0.004}
+\newcommand{\IcbhiRepairZwDetectorDiagHi}{+0.008}
+\newcommand{\IcbhiRepairZwDetectorDiagSeedmin}{+0.00}
+\newcommand{\IcbhiRepairZwDetectorDiagSeedmax}{+0.00}
+\newcommand{\IcbhiRepairZwDetectorDiagSeeds}{+0.000, +0.000, +0.003, +0.003, +0.000}
+\newcommand{\IcbhiRepairZwGeomIou}{+0.178}
+\newcommand{\IcbhiRepairZwGeomIouLo}{+0.147}
+\newcommand{\IcbhiRepairZwGeomIouHi}{+0.205}
+\newcommand{\IcbhiRepairZwGeomIouSeedmin}{+0.15}
+\newcommand{\IcbhiRepairZwGeomIouSeedmax}{+0.21}
+\newcommand{\IcbhiRepairZwGeomIouSeeds}{+0.177, +0.154, +0.207, +0.181, +0.171}
+\newcommand{\IcbhiRepairZwGeomDeliv}{+0.137}
+\newcommand{\IcbhiRepairZwGeomDelivLo}{+0.099}
+\newcommand{\IcbhiRepairZwGeomDelivHi}{+0.169}
+\newcommand{\IcbhiRepairZwGeomDelivSeedmin}{+0.11}
+\newcommand{\IcbhiRepairZwGeomDelivSeedmax}{+0.16}
+\newcommand{\IcbhiRepairZwGeomDelivSeeds}{+0.112, +0.124, +0.161, +0.143, +0.146}
+\newcommand{\IcbhiRepairZwGeomDiag}{-0.002}
+\newcommand{\IcbhiRepairZwGeomDiagLo}{-0.007}
+\newcommand{\IcbhiRepairZwGeomDiagHi}{+0.003}
+\newcommand{\IcbhiRepairZwGeomDiagSeedmin}{-0.01}
+\newcommand{\IcbhiRepairZwGeomDiagSeedmax}{+0.00}
+\newcommand{\IcbhiRepairZwGeomDiagSeeds}{+0.003, -0.003, -0.003, -0.003, -0.005}
+\newcommand{\IcbhiRepairZwRandomIou}{+0.162}
+\newcommand{\IcbhiRepairZwRandomIouLo}{+0.140}
+\newcommand{\IcbhiRepairZwRandomIouHi}{+0.180}
+\newcommand{\IcbhiRepairZwRandomIouSeedmin}{+0.16}
+\newcommand{\IcbhiRepairZwRandomIouSeedmax}{+0.17}
+\newcommand{\IcbhiRepairZwRandomIouSeeds}{+0.162, +0.160, +0.156, +0.162, +0.171}
+\newcommand{\IcbhiRepairZwRandomDeliv}{+0.128}
+\newcommand{\IcbhiRepairZwRandomDelivLo}{+0.103}
+\newcommand{\IcbhiRepairZwRandomDelivHi}{+0.148}
+\newcommand{\IcbhiRepairZwRandomDelivSeedmin}{+0.10}
+\newcommand{\IcbhiRepairZwRandomDelivSeedmax}{+0.15}
+\newcommand{\IcbhiRepairZwRandomDelivSeeds}{+0.103, +0.130, +0.120, +0.134, +0.151}
+\newcommand{\IcbhiRepairZwRandomDiag}{-0.001}
+\newcommand{\IcbhiRepairZwRandomDiagLo}{-0.005}
+\newcommand{\IcbhiRepairZwRandomDiagHi}{+0.004}
+\newcommand{\IcbhiRepairZwRandomDiagSeedmin}{-0.01}
+\newcommand{\IcbhiRepairZwRandomDiagSeedmax}{+0.01}
+\newcommand{\IcbhiRepairZwRandomDiagSeeds}{+0.003, -0.010, +0.008, +0.000, -0.003}
+\newcommand{\IcbhiRepairGeomDetectorIou}{-0.079}
+\newcommand{\IcbhiRepairGeomDetectorIouLo}{-0.124}
+\newcommand{\IcbhiRepairGeomDetectorIouHi}{-0.029}
+\newcommand{\IcbhiRepairGeomDetectorIouSeedmin}{-0.11}
+\newcommand{\IcbhiRepairGeomDetectorIouSeedmax}{-0.06}
+\newcommand{\IcbhiRepairGeomDetectorIouSeeds}{-0.079, -0.059, -0.106, -0.093, -0.058}
+\newcommand{\IcbhiRepairGeomDetectorDeliv}{-0.068}
+\newcommand{\IcbhiRepairGeomDetectorDelivLo}{-0.108}
+\newcommand{\IcbhiRepairGeomDetectorDelivHi}{-0.023}
+\newcommand{\IcbhiRepairGeomDetectorDelivSeedmin}{-0.08}
+\newcommand{\IcbhiRepairGeomDetectorDelivSeedmax}{-0.05}
+\newcommand{\IcbhiRepairGeomDetectorDelivSeeds}{-0.063, -0.051, -0.083, -0.082, -0.060}
+\newcommand{\IcbhiRepairGeomDetectorDiag}{+0.003}
+\newcommand{\IcbhiRepairGeomDetectorDiagLo}{-0.002}
+\newcommand{\IcbhiRepairGeomDetectorDiagHi}{+0.009}
+\newcommand{\IcbhiRepairGeomDetectorDiagSeedmin}{-0.00}
+\newcommand{\IcbhiRepairGeomDetectorDiagSeedmax}{+0.01}
+\newcommand{\IcbhiRepairGeomDetectorDiagSeeds}{-0.003, +0.003, +0.005, +0.005, +0.005}
+\newcommand{\IcbhiRepairOracleDetectorIou}{+0.459}
+\newcommand{\IcbhiRepairOracleDetectorIouLo}{+0.421}
+\newcommand{\IcbhiRepairOracleDetectorIouHi}{+0.501}
+\newcommand{\IcbhiRepairOracleDetectorIouSeedmin}{+0.46}
+\newcommand{\IcbhiRepairOracleDetectorIouSeedmax}{+0.46}
+\newcommand{\IcbhiRepairOracleDetectorIouSeeds}{+0.459, +0.459, +0.459, +0.459, +0.459}
+\newcommand{\IcbhiRepairOracleDetectorDeliv}{+0.219}
+\newcommand{\IcbhiRepairOracleDetectorDelivLo}{+0.185}
+\newcommand{\IcbhiRepairOracleDetectorDelivHi}{+0.256}
+\newcommand{\IcbhiRepairOracleDetectorDelivSeedmin}{+0.18}
+\newcommand{\IcbhiRepairOracleDetectorDelivSeedmax}{+0.25}
+\newcommand{\IcbhiRepairOracleDetectorDelivSeeds}{+0.183, +0.235, +0.209, +0.222, +0.247}
+\newcommand{\IcbhiRepairOracleDetectorDiag}{+0.001}
+\newcommand{\IcbhiRepairOracleDetectorDiagLo}{-0.003}
+\newcommand{\IcbhiRepairOracleDetectorDiagHi}{+0.006}
+\newcommand{\IcbhiRepairOracleDetectorDiagSeedmin}{-0.01}
+\newcommand{\IcbhiRepairOracleDetectorDiagSeedmax}{+0.01}
+\newcommand{\IcbhiRepairOracleDetectorDiagSeeds}{-0.005, +0.000, +0.005, +0.003, +0.003}
+\newcommand{\IcbhiRepairGapPct}{32}
+\newcommand{\IcbhiRepairN}{381}
+\newcommand{\SprsoundRepairDetectorIou}{0.341}
+\newcommand{\SprsoundRepairRandomIou}{0.314}
+\newcommand{\SprsoundRepairGeomIou}{0.330}
+\newcommand{\SprsoundRepairZwIou}{0.383}
+\newcommand{\SprsoundRepairOracleIou}{1.000}
+\newcommand{\SprsoundRepairDetectorDeliv}{0.168}
+\newcommand{\SprsoundRepairRandomDeliv}{0.137}
+\newcommand{\SprsoundRepairGeomDeliv}{0.141}
+\newcommand{\SprsoundRepairZwDeliv}{0.231}
+\newcommand{\SprsoundRepairOracleDeliv}{0.659}
+\newcommand{\SprsoundRepairDetectorDiag}{0.588}
+\newcommand{\SprsoundRepairRandomDiag}{0.519}
+\newcommand{\SprsoundRepairGeomDiag}{0.457}
+\newcommand{\SprsoundRepairZwDiag}{0.485}
+\newcommand{\SprsoundRepairOracleDiag}{0.740}
+\newcommand{\SprsoundRepairZwDetectorIou}{+0.043}
+\newcommand{\SprsoundRepairZwDetectorIouLo}{+0.011}
+\newcommand{\SprsoundRepairZwDetectorIouHi}{+0.072}
+\newcommand{\SprsoundRepairZwDetectorIouSeedmin}{+0.03}
+\newcommand{\SprsoundRepairZwDetectorIouSeedmax}{+0.05}
+\newcommand{\SprsoundRepairZwDetectorIouSeeds}{+0.045, +0.043, +0.049, +0.043, +0.034}
+\newcommand{\SprsoundRepairZwDetectorDeliv}{+0.063}
+\newcommand{\SprsoundRepairZwDetectorDelivLo}{+0.019}
+\newcommand{\SprsoundRepairZwDetectorDelivHi}{+0.109}
+\newcommand{\SprsoundRepairZwDetectorDelivSeedmin}{+0.03}
+\newcommand{\SprsoundRepairZwDetectorDelivSeedmax}{+0.09}
+\newcommand{\SprsoundRepairZwDetectorDelivSeeds}{+0.087, +0.031, +0.070, +0.076, +0.052}
+\newcommand{\SprsoundRepairZwDetectorDiag}{-0.104}
+\newcommand{\SprsoundRepairZwDetectorDiagLo}{-0.166}
+\newcommand{\SprsoundRepairZwDetectorDiagHi}{-0.044}
+\newcommand{\SprsoundRepairZwDetectorDiagSeedmin}{-0.24}
+\newcommand{\SprsoundRepairZwDetectorDiagSeedmax}{+0.01}
+\newcommand{\SprsoundRepairZwDetectorDiagSeeds}{+0.009, -0.242, -0.124, -0.043, -0.118}
+\newcommand{\SprsoundRepairZwGeomIou}{+0.054}
+\newcommand{\SprsoundRepairZwGeomIouLo}{+0.037}
+\newcommand{\SprsoundRepairZwGeomIouHi}{+0.073}
+\newcommand{\SprsoundRepairZwGeomIouSeedmin}{+0.04}
+\newcommand{\SprsoundRepairZwGeomIouSeedmax}{+0.06}
+\newcommand{\SprsoundRepairZwGeomIouSeeds}{+0.052, +0.054, +0.060, +0.059, +0.043}
+\newcommand{\SprsoundRepairZwGeomDeliv}{+0.090}
+\newcommand{\SprsoundRepairZwGeomDelivLo}{+0.057}
+\newcommand{\SprsoundRepairZwGeomDelivHi}{+0.134}
+\newcommand{\SprsoundRepairZwGeomDelivSeedmin}{+0.08}
+\newcommand{\SprsoundRepairZwGeomDelivSeedmax}{+0.11}
+\newcommand{\SprsoundRepairZwGeomDelivSeeds}{+0.086, +0.082, +0.104, +0.105, +0.075}
+\newcommand{\SprsoundRepairZwGeomDiag}{+0.028}
+\newcommand{\SprsoundRepairZwGeomDiagLo}{+0.008}
+\newcommand{\SprsoundRepairZwGeomDiagHi}{+0.046}
+\newcommand{\SprsoundRepairZwGeomDiagSeedmin}{+0.02}
+\newcommand{\SprsoundRepairZwGeomDiagSeedmax}{+0.04}
+\newcommand{\SprsoundRepairZwGeomDiagSeeds}{+0.020, +0.020, +0.023, +0.035, +0.040}
+\newcommand{\SprsoundRepairZwRandomIou}{+0.069}
+\newcommand{\SprsoundRepairZwRandomIouLo}{+0.054}
+\newcommand{\SprsoundRepairZwRandomIouHi}{+0.085}
+\newcommand{\SprsoundRepairZwRandomIouSeedmin}{+0.06}
+\newcommand{\SprsoundRepairZwRandomIouSeedmax}{+0.08}
+\newcommand{\SprsoundRepairZwRandomIouSeeds}{+0.070, +0.066, +0.080, +0.069, +0.062}
+\newcommand{\SprsoundRepairZwRandomDeliv}{+0.094}
+\newcommand{\SprsoundRepairZwRandomDelivLo}{+0.064}
+\newcommand{\SprsoundRepairZwRandomDelivHi}{+0.124}
+\newcommand{\SprsoundRepairZwRandomDelivSeedmin}{+0.08}
+\newcommand{\SprsoundRepairZwRandomDelivSeedmax}{+0.11}
+\newcommand{\SprsoundRepairZwRandomDelivSeeds}{+0.101, +0.087, +0.113, +0.087, +0.081}
+\newcommand{\SprsoundRepairZwRandomDiag}{-0.034}
+\newcommand{\SprsoundRepairZwRandomDiagLo}{-0.070}
+\newcommand{\SprsoundRepairZwRandomDiagHi}{+0.001}
+\newcommand{\SprsoundRepairZwRandomDiagSeedmin}{-0.08}
+\newcommand{\SprsoundRepairZwRandomDiagSeedmax}{+0.01}
+\newcommand{\SprsoundRepairZwRandomDiagSeeds}{+0.014, -0.078, -0.029, -0.014, -0.063}
+\newcommand{\SprsoundRepairGeomDetectorIou}{-0.011}
+\newcommand{\SprsoundRepairGeomDetectorIouLo}{-0.057}
+\newcommand{\SprsoundRepairGeomDetectorIouHi}{+0.030}
+\newcommand{\SprsoundRepairGeomDetectorIouSeedmin}{-0.02}
+\newcommand{\SprsoundRepairGeomDetectorIouSeedmax}{-0.01}
+\newcommand{\SprsoundRepairGeomDetectorIouSeeds}{-0.007, -0.011, -0.011, -0.016, -0.010}
+\newcommand{\SprsoundRepairGeomDetectorDeliv}{-0.027}
+\newcommand{\SprsoundRepairGeomDetectorDelivLo}{-0.094}
+\newcommand{\SprsoundRepairGeomDetectorDelivHi}{+0.036}
+\newcommand{\SprsoundRepairGeomDetectorDelivSeedmin}{-0.05}
+\newcommand{\SprsoundRepairGeomDetectorDelivSeedmax}{+0.00}
+\newcommand{\SprsoundRepairGeomDetectorDelivSeeds}{+0.001, -0.052, -0.034, -0.029, -0.023}
+\newcommand{\SprsoundRepairGeomDetectorDiag}{-0.131}
+\newcommand{\SprsoundRepairGeomDetectorDiagLo}{-0.190}
+\newcommand{\SprsoundRepairGeomDetectorDiagHi}{-0.074}
+\newcommand{\SprsoundRepairGeomDetectorDiagSeedmin}{-0.26}
+\newcommand{\SprsoundRepairGeomDetectorDiagSeedmax}{-0.01}
+\newcommand{\SprsoundRepairGeomDetectorDiagSeeds}{-0.012, -0.262, -0.147, -0.078, -0.159}
+\newcommand{\SprsoundRepairOracleDetectorIou}{+0.659}
+\newcommand{\SprsoundRepairOracleDetectorIouLo}{+0.614}
+\newcommand{\SprsoundRepairOracleDetectorIouHi}{+0.701}
+\newcommand{\SprsoundRepairOracleDetectorIouSeedmin}{+0.66}
+\newcommand{\SprsoundRepairOracleDetectorIouSeedmax}{+0.66}
+\newcommand{\SprsoundRepairOracleDetectorIouSeeds}{+0.659, +0.659, +0.659, +0.659, +0.659}
+\newcommand{\SprsoundRepairOracleDetectorDeliv}{+0.491}
+\newcommand{\SprsoundRepairOracleDetectorDelivLo}{+0.447}
+\newcommand{\SprsoundRepairOracleDetectorDelivHi}{+0.537}
+\newcommand{\SprsoundRepairOracleDetectorDelivSeedmin}{+0.46}
+\newcommand{\SprsoundRepairOracleDetectorDelivSeedmax}{+0.52}
+\newcommand{\SprsoundRepairOracleDetectorDelivSeeds}{+0.459, +0.485, +0.519, +0.492, +0.498}
+\newcommand{\SprsoundRepairOracleDetectorDiag}{+0.152}
+\newcommand{\SprsoundRepairOracleDetectorDiagLo}{+0.113}
+\newcommand{\SprsoundRepairOracleDetectorDiagHi}{+0.190}
+\newcommand{\SprsoundRepairOracleDetectorDiagSeedmin}{+0.12}
+\newcommand{\SprsoundRepairOracleDetectorDiagSeedmax}{+0.18}
+\newcommand{\SprsoundRepairOracleDetectorDiagSeeds}{+0.164, +0.135, +0.124, +0.182, +0.153}
+\newcommand{\SprsoundRepairGapPct}{13}
+\newcommand{\SprsoundRepairN}{355}
+\newcommand{\CircorRepairDetectorIou}{0.397}
+\newcommand{\CircorRepairRandomIou}{0.338}
+\newcommand{\CircorRepairGeomIou}{0.414}
+\newcommand{\CircorRepairZwIou}{0.529}
+\newcommand{\CircorRepairOracleIou}{1.000}
+\newcommand{\CircorRepairDetectorDeliv}{0.309}
+\newcommand{\CircorRepairRandomDeliv}{0.277}
+\newcommand{\CircorRepairGeomDeliv}{0.493}
+\newcommand{\CircorRepairZwDeliv}{0.630}
+\newcommand{\CircorRepairOracleDeliv}{0.797}
+\newcommand{\CircorRepairDetectorDiag}{0.845}
+\newcommand{\CircorRepairRandomDiag}{0.854}
+\newcommand{\CircorRepairGeomDiag}{0.861}
+\newcommand{\CircorRepairZwDiag}{0.849}
+\newcommand{\CircorRepairOracleDiag}{0.866}
+\newcommand{\CircorRepairZwDetectorIou}{+0.132}
+\newcommand{\CircorRepairZwDetectorIouLo}{+0.117}
+\newcommand{\CircorRepairZwDetectorIouHi}{+0.147}
+\newcommand{\CircorRepairZwDetectorIouSeedmin}{+0.12}
+\newcommand{\CircorRepairZwDetectorIouSeedmax}{+0.14}
+\newcommand{\CircorRepairZwDetectorIouSeeds}{+0.131, +0.136, +0.121, +0.137, +0.134}
+\newcommand{\CircorRepairZwDetectorDeliv}{+0.321}
+\newcommand{\CircorRepairZwDetectorDelivLo}{+0.282}
+\newcommand{\CircorRepairZwDetectorDelivHi}{+0.360}
+\newcommand{\CircorRepairZwDetectorDelivSeedmin}{+0.30}
+\newcommand{\CircorRepairZwDetectorDelivSeedmax}{+0.33}
+\newcommand{\CircorRepairZwDetectorDelivSeeds}{+0.329, +0.326, +0.303, +0.326, +0.320}
+\newcommand{\CircorRepairZwDetectorDiag}{+0.004}
+\newcommand{\CircorRepairZwDetectorDiagLo}{-0.005}
+\newcommand{\CircorRepairZwDetectorDiagHi}{+0.013}
+\newcommand{\CircorRepairZwDetectorDiagSeedmin}{-0.01}
+\newcommand{\CircorRepairZwDetectorDiagSeedmax}{+0.01}
+\newcommand{\CircorRepairZwDetectorDiagSeeds}{+0.002, +0.009, +0.009, +0.006, -0.006}
+\newcommand{\CircorRepairZwGeomIou}{+0.115}
+\newcommand{\CircorRepairZwGeomIouLo}{+0.101}
+\newcommand{\CircorRepairZwGeomIouHi}{+0.129}
+\newcommand{\CircorRepairZwGeomIouSeedmin}{+0.10}
+\newcommand{\CircorRepairZwGeomIouSeedmax}{+0.12}
+\newcommand{\CircorRepairZwGeomIouSeeds}{+0.114, +0.120, +0.104, +0.120, +0.118}
+\newcommand{\CircorRepairZwGeomDeliv}{+0.137}
+\newcommand{\CircorRepairZwGeomDelivLo}{+0.112}
+\newcommand{\CircorRepairZwGeomDelivHi}{+0.163}
+\newcommand{\CircorRepairZwGeomDelivSeedmin}{+0.12}
+\newcommand{\CircorRepairZwGeomDelivSeedmax}{+0.14}
+\newcommand{\CircorRepairZwGeomDelivSeeds}{+0.144, +0.141, +0.118, +0.139, +0.142}
+\newcommand{\CircorRepairZwGeomDiag}{-0.012}
+\newcommand{\CircorRepairZwGeomDiagLo}{-0.021}
+\newcommand{\CircorRepairZwGeomDiagHi}{-0.004}
+\newcommand{\CircorRepairZwGeomDiagSeedmin}{-0.02}
+\newcommand{\CircorRepairZwGeomDiagSeedmax}{+0.00}
+\newcommand{\CircorRepairZwGeomDiagSeeds}{-0.009, -0.024, -0.009, -0.020, +0.003}
+\newcommand{\CircorRepairZwRandomIou}{+0.190}
+\newcommand{\CircorRepairZwRandomIouLo}{+0.180}
+\newcommand{\CircorRepairZwRandomIouHi}{+0.201}
+\newcommand{\CircorRepairZwRandomIouSeedmin}{+0.18}
+\newcommand{\CircorRepairZwRandomIouSeedmax}{+0.20}
+\newcommand{\CircorRepairZwRandomIouSeeds}{+0.190, +0.193, +0.180, +0.202, +0.187}
+\newcommand{\CircorRepairZwRandomDeliv}{+0.353}
+\newcommand{\CircorRepairZwRandomDelivLo}{+0.325}
+\newcommand{\CircorRepairZwRandomDelivHi}{+0.380}
+\newcommand{\CircorRepairZwRandomDelivSeedmin}{+0.33}
+\newcommand{\CircorRepairZwRandomDelivSeedmax}{+0.38}
+\newcommand{\CircorRepairZwRandomDelivSeeds}{+0.359, +0.361, +0.326, +0.379, +0.341}
+\newcommand{\CircorRepairZwRandomDiag}{-0.005}
+\newcommand{\CircorRepairZwRandomDiagLo}{-0.012}
+\newcommand{\CircorRepairZwRandomDiagHi}{+0.003}
+\newcommand{\CircorRepairZwRandomDiagSeedmin}{-0.01}
+\newcommand{\CircorRepairZwRandomDiagSeedmax}{+0.00}
+\newcommand{\CircorRepairZwRandomDiagSeeds}{-0.008, -0.008, +0.000, -0.005, -0.003}
+\newcommand{\CircorRepairGeomDetectorIou}{+0.017}
+\newcommand{\CircorRepairGeomDetectorIouLo}{-0.005}
+\newcommand{\CircorRepairGeomDetectorIouHi}{+0.037}
+\newcommand{\CircorRepairGeomDetectorIouSeedmin}{+0.02}
+\newcommand{\CircorRepairGeomDetectorIouSeedmax}{+0.02}
+\newcommand{\CircorRepairGeomDetectorIouSeeds}{+0.018, +0.016, +0.018, +0.017, +0.016}
+\newcommand{\CircorRepairGeomDetectorDeliv}{+0.184}
+\newcommand{\CircorRepairGeomDetectorDelivLo}{+0.144}
+\newcommand{\CircorRepairGeomDetectorDelivHi}{+0.222}
+\newcommand{\CircorRepairGeomDetectorDelivSeedmin}{+0.18}
+\newcommand{\CircorRepairGeomDetectorDelivSeedmax}{+0.19}
+\newcommand{\CircorRepairGeomDetectorDelivSeeds}{+0.185, +0.185, +0.185, +0.188, +0.177}
+\newcommand{\CircorRepairGeomDetectorDiag}{+0.016}
+\newcommand{\CircorRepairGeomDetectorDiagLo}{+0.002}
+\newcommand{\CircorRepairGeomDetectorDiagHi}{+0.030}
+\newcommand{\CircorRepairGeomDetectorDiagSeedmin}{-0.01}
+\newcommand{\CircorRepairGeomDetectorDiagSeedmax}{+0.03}
+\newcommand{\CircorRepairGeomDetectorDiagSeeds}{+0.011, +0.033, +0.019, +0.027, -0.009}
+\newcommand{\CircorRepairOracleDetectorIou}{+0.603}
+\newcommand{\CircorRepairOracleDetectorIouLo}{+0.580}
+\newcommand{\CircorRepairOracleDetectorIouHi}{+0.625}
+\newcommand{\CircorRepairOracleDetectorIouSeedmin}{+0.60}
+\newcommand{\CircorRepairOracleDetectorIouSeedmax}{+0.60}
+\newcommand{\CircorRepairOracleDetectorIouSeeds}{+0.603, +0.603, +0.603, +0.603, +0.603}
+\newcommand{\CircorRepairOracleDetectorDeliv}{+0.488}
+\newcommand{\CircorRepairOracleDetectorDelivLo}{+0.445}
+\newcommand{\CircorRepairOracleDetectorDelivHi}{+0.529}
+\newcommand{\CircorRepairOracleDetectorDelivSeedmin}{+0.48}
+\newcommand{\CircorRepairOracleDetectorDelivSeedmax}{+0.49}
+\newcommand{\CircorRepairOracleDetectorDelivSeeds}{+0.491, +0.491, +0.481, +0.486, +0.492}
+\newcommand{\CircorRepairOracleDetectorDiag}{+0.022}
+\newcommand{\CircorRepairOracleDetectorDiagLo}{+0.008}
+\newcommand{\CircorRepairOracleDetectorDiagHi}{+0.036}
+\newcommand{\CircorRepairOracleDetectorDiagSeedmin}{+0.01}
+\newcommand{\CircorRepairOracleDetectorDiagSeedmax}{+0.03}
+\newcommand{\CircorRepairOracleDetectorDiagSeeds}{+0.014, +0.033, +0.028, +0.025, +0.008}
+\newcommand{\CircorRepairGapPct}{66}
+\newcommand{\CircorRepairN}{638}
+\newcommand{\RepairNCand}{31}

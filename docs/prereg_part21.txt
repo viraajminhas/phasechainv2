@@ -1,0 +1,89 @@
+# Part 21 (FROZEN 2026-10-18 10:44 -0400): A stronger end-to-end model. Is the ported lung pipeline, with its findings re-annotated, still non-inferior to an end-to-end model when that model's backbone is fine-tuned rather than frozen?
+
+## Why this part
+Part 16 compared the ported pipeline of Parts 12-13 with an end-to-end model on the same held-out recordings and found
+the pipeline non-inferior (margin 0.02) once its findings were re-annotated on the target patients (Z2 passed; Z1, the
+fully re-annotated pipeline, was rejected pooled but failed its guard). The end-to-end model of Part 16 reads the same
+frozen AST frames as the pipeline (Part 9's attention-pooling clip classifier). A reviewer would ask whether a model
+allowed to adapt its backbone to the target population changes the comparison. Part 21 repeats Part 16's comparison with
+the backbone fine-tuned. Both outcomes are reported: if the pipeline stays non-inferior, the paper's end-to-end
+sentence stands against a stronger baseline; if not, the paper says the pipeline's case rests on the findings it
+exposes, not on accuracy against a fine-tuned model.
+
+## Disclosures
+1. Designed on 2026-10-18 after Parts 1 to 20 were read (Part 20 was in flight). The comparison, directions, splits,
+   seeds and outcome rows are Part 16's (score_part16.py and run_e2e16.py are imported, not changed); only the
+   end-to-end model is new.
+2. The model (run_e2e21.py): the AST of every lung part (MIT/ast-finetuned-audioset-10-10-0.4593) with its top four
+   transformer blocks (8 to 11 of 12) and final layer norm trainable and the lower eight blocks frozen; the same
+   frequency pooling to 202 frames per recording as the frozen features; the same attention-pooling head as Part 16
+   (run_transfer.Clip, dropout 0.2). The frozen blocks have no dropout and no augmentation, so their outputs are cached once
+   per dataset (cache_ast8.py, float16 memmaps from the cached 16-kHz audio of Parts 1-16, the same windowing and
+   feature extractor as cache_features.py); fine-tuning the top blocks on the cache is the same computation as
+   fine-tuning them on audio.
+3. Recipe, fixed before any rehearsal output was read and not tuned: AdamW, learning rate 2e-5 for the backbone blocks
+   and 1e-3 for the head, weight decay 0.01, batch 16 recordings, gradient clipping 1.0, bfloat16 autocast,
+   cross-entropy on the target's record labels; at most 8 epochs with early stopping on an inner hold-out of 20% of the
+   training patients (md5('part21inner_<patient>') mod 100 < 20) by cross-entropy, patience 2, the best epoch's weights
+   kept. Part 16 chose its epochs by 5-fold cross-validation inside FIT and then trained on all of FIT; that is five
+   times the cost here, so Part 21 trains on 80% of FIT_g's patients and stops on the other 20%. This gives the
+   fine-tuned model slightly fewer training patients than the pipeline's target steps had; the direction of that
+   handicap is against the end-to-end model and is stated.
+4. Per (target, seed, outer group g) as Part 16: targets sprsound (Part 12's hf2spr), hflung (spr2hf), icbhi_rec
+   (Part 13's hf2icbhi and spr2icbhi); seeds 42, 123, 456, 789, 1234; five groups; trained on FIT_g, read on OUT_g; the
+   outcome rows are checked equal to the Part 12/13 file's and to Part 16's.
+5. Development evidence before this text: the rehearsal below (FIT to VALIDATION rows, as Part 16's rehearsal).
+6. In the rehearsal the fine-tuned model beat Part 16's frozen-feature model by +0.040 pooled (every direction positive),
+   and both non-inferiority tests missed on the validation rows: pooled -0.017 (F3) and -0.028 (F2), with the pipeline
+   ahead from children to adults (+0.075, +0.052), about even from adults to children (-0.008, -0.021) and behind on
+   ICBHI by about 0.07 in both directions, which would fail the guard. Both tests are kept at Part 16's margin and are
+   expected to fail; the outcome patients are four times the validation rows and five seeds, so the sizes may move.
+   On HF_Lung the early stopping kept the first epoch in every rehearsal seed (the hold-out loss rose after it), so the
+   recipe is aggressive there; it is fixed in advance and not changed. The order (F3, F2) puts the rehearsal's less
+   negative test first, as in earlier parts.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order F3, F2: each tested only if the previous one rejected)
+Statistic: Part 16's. Per (direction, seed, group), the mean over outcome recordings of the per-recording contrast; equal
+   weight over files within a direction, then over the four directions. Bootstrap: 10,000 replicates, seeds and
+   patients resampled within each direction, crossed. Non-inferiority with margin 0.02; guard: every direction's point
+   estimate above -0.02. The order was set from the rehearsal, before the freeze.
+F3: fully re-annotated pipeline minus the fine-tuned end-to-end model > -0.02.
+F2: pipeline with findings re-annotated on all target patients (source segmenter kept) minus the fine-tuned end-to-end
+   model > -0.02.
+Readings: F1, the transferred pipeline minus the fine-tuned model; the fine-tuned minus Part 16's frozen-feature model on
+   the same rows, and the pipeline corners minus the frozen model; accuracies of every arm; the epochs early stopping kept.
+
+## Rehearsal results (VALIDATION rows: {'hf2spr': 211, 'spr2hf': 1010, 'hf2icbhi': 113, 'spr2icbhi': 113} labelled recordings per direction; pairs ['hf2icbhi_123', 'hf2icbhi_42', 'hf2icbhi_456', 'hf2spr_123', 'hf2spr_42', 'hf2spr_456', 'spr2hf_123', 'spr2hf_42', 'spr2hf_456', 'spr2icbhi_123', 'spr2icbhi_42', 'spr2icbhi_456']; seeds and patients resampled, crossed; every rehearsal file was produced by run_e2e21.py and its imports exactly as hashed below; the scorer's test order and this text were completed after reading it)
+F3: -0.0173 [-0.0928, +0.0405], one-sided p 0.5036 (margin 0.02; hf2spr -0.0079, spr2hf +0.0746, hf2icbhi -0.0678, spr2icbhi -0.0678)
+F2: -0.0283 [-0.0981, +0.0261], one-sided p 0.6401 (margin 0.02; hf2spr -0.0205, spr2hf +0.0518, hf2icbhi -0.0767, spr2icbhi -0.0678)
+Readings: acc_ft +0.6171 [+0.5486, +0.6878] (hf2spr +0.8246, spr2hf +0.5581, hf2icbhi +0.5428, spr2icbhi +0.5428); acc_frozen +0.5770 [+0.5081, +0.6492] (hf2spr +0.7899, spr2hf +0.5389, hf2icbhi +0.4897, spr2icbhi +0.4897); acc_pipe_src +0.5255 [+0.4462, +0.6066] (hf2spr +0.7488, spr2hf +0.4241, hf2icbhi +0.5280, spr2icbhi +0.4012); acc_pipe_lab +0.5888 [+0.5323, +0.6379] (hf2spr +0.8041, spr2hf +0.6099, hf2icbhi +0.4661, spr2icbhi +0.4749); acc_pipe_full +0.5998 [+0.5389, +0.6453] (hf2spr +0.8167, spr2hf +0.6327, hf2icbhi +0.4749, spr2icbhi +0.4749); F1 -0.0915 [-0.1658, -0.0261] (hf2spr -0.0758, spr2hf -0.1340, hf2icbhi -0.0147, spr2icbhi -0.1416); ft_minus_frozen +0.0400 [-0.0223, +0.1018] (hf2spr +0.0348, spr2hf +0.0191, hf2icbhi +0.0531, spr2icbhi +0.0531); full_minus_frozen +0.0228 [-0.0568, +0.0839] (hf2spr +0.0269, spr2hf +0.0937, hf2icbhi -0.0147, spr2icbhi -0.0147); lab_minus_frozen +0.0117 [-0.0602, +0.0687] (hf2spr +0.0142, spr2hf +0.0710, hf2icbhi -0.0236, spr2icbhi -0.0147).
+Early stopping: sprsound_42 best epoch 2 of 4; sprsound_123 best epoch 4 of 6; sprsound_456 best epoch 2 of 4; hflung_42 best epoch 1 of 3; hflung_123 best epoch 1 of 3; hflung_456 best epoch 1 of 3; icbhi_rec_42 best epoch 5 of 7; icbhi_rec_123 best epoch 4 of 6; icbhi_rec_456 best epoch 6 of 8.
+
+## Honest outcome statements, written in advance
+F2 pass: with findings re-annotated the pipeline was non-inferior to a fine-tuned end-to-end model; the paper's
+   end-to-end sentence stands against the stronger baseline. Not rejected (or not tested): the paper says the pipeline
+   was non-inferior to the frozen-feature model only, and that a fine-tuned model was ahead by the measured amount.
+F3 pass: the fully re-annotated pipeline was non-inferior too. Not rejected (or not tested): said with size.
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing direction named.
+Incomplete run: nothing is scored and the paper says so.
+
+## Analysis plan
+p21_run.bat runs run_e2e21.py cf for icbhi_rec, sprsound and hflung with seeds 42, 123, 456, 789, 1234; refused unless
+frozen (code hash, constants sha256 including the recipe, artifact fingerprint of Part 16's artifacts and the three cache
+metadata files), PV3_TEST=1, the frozen seeds, no SCORED marker and no STARTED marker (crash fix only under
+PV3_CRASHFIX=1). Then score_part21.py once (one-read marker with sha256 manifest; refuses if any file is missing, wrongly
+stamped or has outcome rows different from the Part 12/13 or Part 16 file's), then make_part21_tables.py.
+Part-21 hash: c72c67bb3bca
+Constants sha256: e37ccf05e91c87cc993ff51b96bb8c5e02d109ba7e4473238b19dd8148db5fe0
+Artifact fingerprint: 1dbf169375a0
+
+## Log
+2026-10-18 (local session): design and code written; the cache build launched on the GPU box (cache_ast8.py) alongside
+   Part 20's outcome run; rehearsal launched after it on FIT to VALIDATION rows (seeds 42, 123, 456).
+2026-10-18 10:44 -0400 (local session): Part 21 FROZEN; p21_run.bat launched after this commit.
+2026-10-18 10:44 -0400 (local session): p21_run.bat launched on the GPU box (gate passed there: hash c72c67bb3bca, constants as frozen, artifacts 1dbf169375a0), alongside the Part 20 run. One launch, no crash fix.
+2026-10-18 11:37 -0400 (local session): AMENDMENT before any outcome read. The cross-fit run crashed on SPRSound at 11:1x ("cache order differs from the dataset"): in cross-fit mode Part 16 loads SPRSound as the intra-patient build (sprsound_intra: the 2022 train rows plus the intra-patient test rows, its own row order), which the cache and the runner had keyed by target name rather than by dataset. Fix: run_e2e21.py keys the cache by data.ds (sprsound_intra added), cache_ast8.py builds the sprsound_intra cache from the 2022 audio cache plus the intra-patient audio cache, part21_gate.py adds ast8/sprsound_intra_meta.json to the artifacts. Nothing else changed; the recipe, tests, order and constants are as frozen (constants sha256 unchanged). The icbhi_rec and hflung outcome files written under the old hash (50 files) were deleted UNREAD together with the STARTED markers, and all three targets are rerun under the amended hash so that every outcome file carries one hash. Rehearsal files and constants stand (the rehearsal used the 2022 SPRSound rows, whose cache is unchanged).
+Part-21 hash: f56ab5d7a788
+Artifact fingerprint: 1aac08b9309f
+2026-10-18 11:37 -0400 (local session): p21_run.bat relaunched on the GPU box under the amended hash (gate passed there: hash f56ab5d7a788, constants as frozen, artifacts 1aac08b9309f); e2e21/cf held no files at launch.
+2026-10-18 12:44 -0400 (local session): p21_run.bat (amended) finished 12:42 (E2E21_DONE CF for icbhi_rec, sprsound, hflung; 75 files, all under hash f56ab5d7a788). score_part21.py run ONCE (p21_score.sh; gate passed; SCORED.marker with sha256 manifest of the 75 files; paired with the Part 12/13 and Part 16 outcome files, rows equal). Results in test order: F3 +0.015 [-0.004, +0.036], p 0.0003, rejected pooled but GUARD FAILED (spr2hf -0.044; hf2spr +0.023, hf2icbhi +0.040, spr2icbhi +0.040): miss. F2 +0.008 [-0.012, +0.030], p 0.0034, rejected pooled but GUARD FAILED (spr2hf -0.033): miss. Readings: fine-tuned minus frozen end-to-end +0.0005 [-0.017, +0.017] (hf2spr +0.033, spr2hf +0.022, ICBHI -0.027 in both); accuracies fine-tuned 0.543, frozen 0.542, pipeline transferred 0.472, findings re-annotated 0.551, fully re-annotated 0.558; early stopping kept 1.6 epochs on HF_Lung, 3.1 on SPRSound, 2.6 on ICBHI on average. The rehearsal had the fine-tuned model ahead on ICBHI and behind from children to adults; the outcome patients reversed both signs. Part 21 scorecard 0/2; all parts 60/99 (Part 20 still running).

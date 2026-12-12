@@ -1,0 +1,31 @@
+\begin{tabular}{@{}lcl@{}}
+\toprule
+pre-registered test & passed & misses \\
+\midrule
+what verifiers and substitution reveal & 7/10 & H5, H7, H10 \\
+repairing detector events (re-scored) & 4/4 & -- \\
+guarded repair of detector events & 2/4 & M3, M5 \\
+heads retrained on imperfect events & 2/5 & E1, E2, E3 \\
+the retrained heads repeated on the training pool & 2/3 & CF2 \\
+PhaseChain vs status quo, baselines & 4/5 & C4 \\
+later SPRSound releases (2023--25) & 2/4 & X1, X3 \\
+a fresh dataset (HF\_Lung) & 7/7 & -- \\
+vs an untuned clip classifier & 3/3 & -- \\
+ceiling analysis vs real upgrades; re-check & 5/8 & S1, S2, S7 \\
+credit vs downstream training & 2/4 & Q3, Q4 (n.t.) \\
+porting across populations & 5/5 & -- \\
+matched rule on a fresh population & 4/10 & T5, T6 (n.t.), T7 (n.t.), T8 (n.t.), T9 (n.t.), T10 (n.t.) \\
+matched training, neural consumers & 0/3 & V1, V2 (n.t.), V3 (n.t.) \\
+consumer matching in ECG & 3/6 & Y4, Y5, Y6 (n.t.) \\
+pipeline against end-to-end & 1/2 & Z1 \\
+positive control, weakened detector (ECG) & 4/5 & KU \\
+matching one link up (ECG) & 0/4 & N3, N2, N1 (n.t.), N4 (n.t.) \\
+the proposition at known reliability & 3/5 & L2, L3 (n.t.) \\
+a third ECG population (INCART) & 4/6 & G2, G4 (n.t.) \\
+fine-tuned end-to-end baseline & 0/2 & F1, F2 \\
+regularization and label noise at known reliability & 2/3 & J3 \\
+the training half in net benefit (ECG) & 1/3 & B1, B2 (n.t.) \\
+\midrule
+total & 67/111 & \\
+\bottomrule
+\end{tabular}

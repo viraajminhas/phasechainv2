@@ -1,0 +1,17 @@
+\begin{tabular}{@{}lcccccccccccc@{}}
+\toprule
+arm & \multicolumn{3}{c}{ICBHI} & \multicolumn{3}{c}{SPRSound} & \multicolumn{3}{c}{CirCor} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & agreement & delivered & findings F1 & diag. acc. & agreement & delivered & findings F1 & diag. acc. & agreement & delivered & findings F1 & diag. acc. \\
+\midrule
+detector & 0.541 & 0.297 & 0.275 & 0.929 & 0.341 & 0.266 & 0.231 & 0.588 & 0.397 & 0.355 & 0.253 & 0.845 \\
+random candidate & 0.478 & 0.226 & 0.220 & 0.930 & 0.314 & 0.271 & 0.153 & 0.519 & 0.338 & 0.331 & 0.199 & 0.854 \\
+$ZW$ search (Part 2) & 0.638 & 0.369 & 0.356 & 0.929 & 0.379 & 0.397 & 0.197 & 0.474 & 0.529 & 0.697 & 0.436 & 0.851 \\
+$ZW$ search + guard & 0.638 & 0.369 & 0.356 & 0.934 & 0.379 & 0.397 & 0.197 & 0.605 & 0.529 & 0.697 & 0.436 & 0.859 \\
+SC search, no guard & 0.670 & 0.372 & 0.374 & 0.931 & 0.407 & 0.421 & 0.274 & 0.537 & 0.545 & 0.710 & 0.455 & 0.855 \\
+SC geometry twin & 0.542 & 0.302 & 0.281 & 0.931 & 0.321 & 0.239 & 0.191 & 0.533 & 0.430 & 0.498 & 0.309 & 0.852 \\
+SC search + guard (method) & 0.670 & 0.372 & 0.374 & 0.934 & 0.407 & 0.421 & 0.274 & 0.616 & 0.545 & 0.710 & 0.455 & 0.860 \\
+SC search + placebo guard & 0.670 & 0.372 & 0.374 & 0.931 & 0.407 & 0.421 & 0.274 & 0.576 & 0.545 & 0.710 & 0.455 & 0.855 \\
+oracle cycles & 1.000 & 0.498 & 0.498 & 0.930 & 1.000 & 0.808 & 0.808 & 0.740 & 1.000 & 0.865 & 0.865 & 0.866 \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,26 @@
+{
+ "icbhi": {
+  "qualifies": true,
+  "t": 0.02,
+  "ci_required": false,
+  "val_point": 0.046570612925343806,
+  "val_lo": -0.0018315603760744742,
+  "val_hi": 0.08878886752894101
+ },
+ "sprsound": {
+  "qualifies": true,
+  "t": 0.01,
+  "ci_required": true,
+  "val_point": 0.03074221768509155,
+  "val_lo": 0.008735631218724602,
+  "val_hi": 0.05597782984313482
+ },
+ "circor": {
+  "qualifies": true,
+  "t": 0.01,
+  "ci_required": true,
+  "val_point": 0.027906193916316865,
+  "val_lo": 0.019197941695281277,
+  "val_hi": 0.03656439752289612
+ }
+}

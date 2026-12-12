@@ -1,52 +1,0 @@
-W0509 16:36:36.945000 13320 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-Loading pipeline: checkpoints/icbhi_v7_seed42/best-epoch19.ckpt
-[load_pipeline] using checkpoint architecture: lora_r=0, num_layers=2
-Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|##########| 199/199 [00:00<00:00, 17970.69it/s]
-[transformers] [1mASTModel LOAD REPORT[0m from: MIT/ast-finetuned-audioset-10-10-0.4593
-Key                         | Status     |  | 
-----------------------------+------------+--+-
-classifier.layernorm.weight | UNEXPECTED |  | 
-classifier.layernorm.bias   | UNEXPECTED |  | 
-classifier.dense.weight     | UNEXPECTED |  | 
-classifier.dense.bias       | UNEXPECTED |  | 
-
-Notes:
-- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
-[backbone] Overlaid 199 keys from checkpoints/sam_backbone/best_sota_model.pth
-Loading PRM: checkpoints/icbhi_prm_ens_seed42/last.ckpt
-[load_prm] cycle_feature_dim=0  ensemble_feature_dim=3
-Loaded 920 ensemble feature recordings
-
-Collecting per-cycle correctness + confidence sources...
-collect for AUROC:   0%|          | 0/48 [00:00<?, ?it/s]W0509 16:36:42.778000 34228 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 16:36:47.624000 32388 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 16:36:52.487000 31128 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-W0509 16:36:57.331000 29028 Lib\site-packages\torch\utils\flop_counter.py:29] triton not found; flop counting will not work for triton kernels
-collect for AUROC:   2%|2         | 1/48 [00:19<15:39, 19.99s/it]collect for AUROC:   4%|4         | 2/48 [00:20<06:25,  8.37s/it]collect for AUROC:   6%|6         | 3/48 [00:20<03:29,  4.66s/it]collect for AUROC:   8%|8         | 4/48 [00:20<02:08,  2.91s/it]collect for AUROC:  10%|#         | 5/48 [00:20<01:23,  1.95s/it]collect for AUROC:  12%|#2        | 6/48 [00:21<00:57,  1.37s/it]collect for AUROC:  15%|#4        | 7/48 [00:21<00:40,  1.00it/s]collect for AUROC:  17%|#6        | 8/48 [00:21<00:30,  1.32it/s]collect for AUROC:  19%|#8        | 9/48 [00:21<00:23,  1.69it/s]collect for AUROC:  21%|##        | 10/48 [00:22<00:18,  2.07it/s]collect for AUROC:  23%|##2       | 11/48 [00:22<00:15,  2.46it/s]collect for AUROC:  25%|##5       | 12/48 [00:22<00:12,  2.84it/s]collect for AUROC:  27%|##7       | 13/48 [00:22<00:11,  3.17it/s]collect for AUROC:  29%|##9       | 14/48 [00:23<00:09,  3.45it/s]collect for AUROC:  31%|###1      | 15/48 [00:23<00:08,  3.67it/s]collect for AUROC:  33%|###3      | 16/48 [00:23<00:08,  3.85it/s]collect for AUROC:  35%|###5      | 17/48 [00:23<00:07,  3.98it/s]collect for AUROC:  38%|###7      | 18/48 [00:23<00:07,  4.09it/s]collect for AUROC:  40%|###9      | 19/48 [00:24<00:06,  4.17it/s]collect for AUROC:  42%|####1     | 20/48 [00:24<00:06,  4.22it/s]collect for AUROC:  44%|####3     | 21/48 [00:24<00:06,  4.25it/s]collect for AUROC:  46%|####5     | 22/48 [00:24<00:06,  4.29it/s]collect for AUROC:  48%|####7     | 23/48 [00:25<00:05,  4.30it/s]collect for AUROC:  50%|#####     | 24/48 [00:25<00:05,  4.30it/s]collect for AUROC:  52%|#####2    | 25/48 [00:25<00:05,  4.32it/s]collect for AUROC:  54%|#####4    | 26/48 [00:25<00:05,  4.34it/s]collect for AUROC:  56%|#####6    | 27/48 [00:26<00:04,  4.33it/s]collect for AUROC:  58%|#####8    | 28/48 [00:26<00:04,  4.34it/s]collect for AUROC:  60%|######    | 29/48 [00:26<00:04,  4.33it/s]collect for AUROC:  62%|######2   | 30/48 [00:26<00:04,  4.33it/s]collect for AUROC:  65%|######4   | 31/48 [00:26<00:03,  4.34it/s]collect for AUROC:  67%|######6   | 32/48 [00:27<00:03,  4.33it/s]collect for AUROC:  69%|######8   | 33/48 [00:27<00:03,  4.33it/s]collect for AUROC:  71%|#######   | 34/48 [00:27<00:03,  4.32it/s]collect for AUROC:  73%|#######2  | 35/48 [00:27<00:03,  4.33it/s]collect for AUROC:  75%|#######5  | 36/48 [00:28<00:02,  4.28it/s]collect for AUROC:  77%|#######7  | 37/48 [00:28<00:02,  4.30it/s]collect for AUROC:  79%|#######9  | 38/48 [00:28<00:02,  4.30it/s]collect for AUROC:  81%|########1 | 39/48 [00:28<00:02,  4.31it/s]collect for AUROC:  83%|########3 | 40/48 [00:29<00:01,  4.33it/s]collect for AUROC:  85%|########5 | 41/48 [00:29<00:01,  4.36it/s]collect for AUROC:  88%|########7 | 42/48 [00:29<00:01,  4.36it/s]collect for AUROC:  90%|########9 | 43/48 [00:29<00:01,  4.37it/s]collect for AUROC:  92%|#########1| 44/48 [00:29<00:00,  4.40it/s]collect for AUROC:  94%|#########3| 45/48 [00:30<00:00,  4.38it/s]collect for AUROC:  96%|#########5| 46/48 [00:30<00:00,  4.40it/s]collect for AUROC:  98%|#########7| 47/48 [00:30<00:00,  4.37it/s]collect for AUROC: 100%|##########| 48/48 [00:30<00:00,  4.89it/s]collect for AUROC: 100%|##########| 48/48 [00:30<00:00,  1.56it/s]
-
-Total valid cycles: 2756  (correct=1752, incorrect=1004; ~1.76M paired comparisons)
-
-========== AUROC of confidence vs cycle correctness ==========
-         (higher = confidence ranks correct cycles above incorrect)
-  PRM_cycle                        AUROC=0.6732  95% CI (0.6524, 0.6961)
-  Softmax_max                      AUROC=0.5875  95% CI (0.5655, 0.6105)
-  SoftmaxTS_max(T=0.7)             AUROC=0.5905  95% CI (0.5680, 0.6133)
-  ENS_neg_entropy(M=3)             AUROC=0.5991  95% CI (0.5757, 0.6230)
-
-========== Paired bootstrap: PRM_cycle vs SoftmaxTS_max ==========
-  Observed delta (PRM - SoftmaxTS):     +0.0827
-  Bootstrap mean / std:                 +0.0826 / 0.0087
-  One-sided p-value (PRM > SoftmaxTS):  0.00010
-  Two-sided p-value:                    0.98820
-
-========== Paired bootstrap: PRM_cycle vs ENS_neg_entropy ==========
-  Observed delta (PRM - ENS):           +0.0741
-  One-sided p-value (PRM > ENS):        0.00010
-  Two-sided p-value:                    0.99450
-
-========== Paired bootstrap: ENS_neg_entropy vs SoftmaxTS_max ==========
-  Observed delta (ENS - SoftmaxTS):     +0.0086
-  One-sided p-value (ENS > SoftmaxTS):  0.06409
-  Two-sided p-value:                    0.99120
-
-Saved: results/icbhi_selective_classification.json

@@ -1,0 +1,189 @@
+# Part 13 (FROZEN 2026-10-15 18:22 -0400): Matched-consumer ceiling analysis on a fresh population. Does the matched rule decide which step to re-annotate, from a small pilot, where the textbook rule and a retraining pilot do not?
+
+Code (all in the frozen hash below; the list is part13_gate.HASHED): run_mca.py (runner: rehearsal and cf modes),
+build_icbhi_rec.py (ICBHI record-label build), score_part13.py (scorer with one-read marker, manifest and fixed-sequence
+tests), make_part13_tables.py (paper macros), make_part13_rehearsal.py (rehearsal -> constants), freeze_part13.py,
+part13_gate.py, p13_run.bat; Part 12's runner run_crosspop.py (imported unchanged for the presence collapse and the
+common space) with its imports, all unchanged since their freezes; pv3/*. The artifact fingerprint covers the original
+repository's models/cycle_aggregator.py, models/heads.py, sprsound_labels.jsonl and icbhi_labels.jsonl, the SPRSound,
+HF_Lung and ICBHI features and ids, the HF_Lung labels and the icbhi_rec build. Tests (not hashed): tests/test_part13.py.
+Development-only (not used by any frozen step): posthoc/posthoc_part12_rules.py.
+
+## Disclosures
+1. Designed on 2026-10-15, after Parts 10-12 were read, to test on a population that none of Parts 10-12 used as an
+   outcome the method that Parts 11-12 suggested: matched-consumer ceiling analysis (credit each step with the label
+   model refit on that step's substituted input; D* in Part 12). The author asked for the camera-ready to be reframed
+   as a methods paper. A prior-art sweep (workflow wf_5bcce8dc, five searchers and three verifiers) ran before this
+   freeze; it did not change the design.
+2. Development evidence before this text, all after the Part-12 read (post hoc, posthoc/posthoc_part12_rules.py on
+   Part 12's saved dev and out files): at the transferred state, textbook ceiling analysis named findings in 16% of
+   adult-to-child files and named the step with the better held-out corner in 32%; the matched rule named findings in
+   100% and was right in 84%; a 1/16 retraining pilot named findings in 24% and was right in 40%; children to adults,
+   every rule except the pilot (96%) named findings in all files and was right in all. At the 16 doubling states of
+   target-trained taggers every rule was within 0.001 accuracy of always annotating findings. Because the matched rule
+   named findings in every Part-12 file, whether it can ever name segmentation was untested; the weak-segmenter positive
+   control below was added for that reason. The pilot-refit rule and the comparison with the retraining pilot were
+   added because the refit consumer is a three-feature logistic regression that a small annotated pilot may suffice to
+   fit. (e) A FIRST REHEARSAL (development only, ICBHI VALIDATION rows; code hash 29243fc8424c) was launched at 17:40
+   on 2026-10-15 by an automatic job that installed the code when the GPU box came back online, before the second
+   consumer family, the saved probabilities and the 10% keep rate below existed (logistic-regression consumer only;
+   weak segmenter keeping 25% of units). Its readings, per (direction, seed), at the transferred state, as matched
+   credit of findings / of boundaries; textbook credit of findings; annotation-trained credit of findings; realized gain
+   of re-annotating findings / boundaries: hf2icbhi seed 42 +0.319 / +0.018; +0.310; +0.354; -0.035 / +0.018; seed 123
+   +0.354 / +0.000; +0.319; +0.389; -0.044 / +0.000; seed 456 +0.257 / -0.027; +0.239; +0.283; -0.106 / +0.018;
+   spr2icbhi seed 42 +0.283 / +0.071; +0.283; +0.336; +0.053 / -0.080; seed 123 +0.372 / +0.204; +0.133; +0.301;
+   +0.080 / +0.009; seed 456 +0.398 / +0.018; +0.142; +0.372; +0.088 / +0.018 (113 validation recordings, 15
+   patients; very noisy). Three things were read from it and changed the design before this text:
+   (i) from HF_Lung to ICBHI, re-annotating findings LOWERED validation accuracy in all three seeds while every rule
+   (textbook, matched, annotation-trained) credited findings with +0.24 to +0.39: a labeller trained from scratch on
+   ICBHI's few hundred training recordings did worse than the transferred HF_Lung labeller. The matched credit measures
+   the value of PERFECT annotation; what learnable annotation buys can be smaller. The decision tests (M1, M2, M3, M5,
+   M4) are kept as pre-registered tests although they are expected to fail in that direction; nothing was changed to
+   avoid that.
+   (ii) the bracket's upper side failed in ACCURACY in two of three spr2icbhi seeds (D* above C_perf by 0.071 and
+   0.026). The lemma's premise is optimality for the TRAINED loss (log-loss for both consumer families), not for
+   accuracy, which logistic regression does not maximise. The runner now saves class probabilities at the two decision
+   states, and the bracket tests are stated in log-loss (QL, QH; GQL, GQH for the second family); the accuracy versions
+   (BL, BH, GL, GH) are readings.
+   (iii) at a 25% keep rate the matched rule named findings at the weak state in all six files (abnormal ICBHI
+   recordings have many abnormal cycles, so a quarter of the units still carried their findings): the control did not
+   create a segmentation bottleneck. The keep rate was lowered to 10% (one value, not searched).
+   The second consumer family (gradient-boosted trees, fixed hyperparameters) was added at the same time, to test the
+   lemma and the rule beyond logistic regression; it was not in the first rehearsal.
+   (f) The second rehearsal below, run with the runner code hashed below; the test order was set from it: the
+   lemma's log-loss predictions first (strongest in the rehearsal, both families), then the positive control, then the
+   decision tests, which the rehearsal shows failing from HF_Lung to ICBHI (re-annotating findings -0.074 against
+   boundaries there while every rule named findings) and passing from SPRSound to ICBHI (+0.091). At the weak state the
+   rehearsal's realized gains were close in spr2icbhi (findings ahead by 0.02 to 0.04 in all three seeds), so M6 may
+   fail there although the matched rule named boundaries in two of three files.
+3. ICBHI 2017 exposure. The ICBHI recordings were used in Parts 1-6 (development, and the official test set: findings
+   F1 and eight-class diagnosis of the status-quo heads and PhaseChain, detector substitution), and their cycle-level
+   finding counts have been read. No Part 10-13 quantity, no record label in the common four-class space and no
+   cross-population model's prediction has been computed on ICBHI before this text. The four-class record label
+   (0 Normal, 1 CAS, 2 DAS, 3 CAS & DAS; wheeze = CAS, crackle = DAS, from the annotated cycles inside the 20-s window)
+   is built by build_icbhi_rec.py; its counts over all 920 recordings (296 / 133 / 292 / 199) were computed before
+   this text. ICBHI events are respiratory cycles, every cycle annotated; HF_Lung's are breath phases and adventitious
+   sounds; SPRSound's are respiratory events. Target labellers trained on ICBHI use ICBHI's Part 1-9 finding-class
+   weights (pv3.data.DS['icbhi']), as Part 10's SPRSound labellers used SPRSound's.
+4. Outcome pool: ICBHI FIT rows plus the official-test rows of patients outside validation (807 recordings, 111
+   patients), 5 outer groups by md5('part10outer_<patient>') mod 5 (group sizes 134, 177, 238, 186, 72 recordings);
+   DEV_g = ICBHI VALIDATION rows of patients outside g (VALIDATION: 113 recordings, 15 patients, by the repository's
+   md5('val_split_42_<patient>') carve; never outcomes). Patients 156 and 218 appear in both official splits; groups are
+   by patient, so both of their rows fall in one group. Five seeds per direction.
+5. Pilot-refit oracles: the refit label model of a step fitted only on FIT_g recordings of the patients whose annotation
+   trains that step's 1/16 tagger (nested_subsets at 1/16, the same patients a 1/16 retraining pilot annotates). If those
+   rows hold fewer than two record classes, the refit is replaced by the constant majority class of those rows (counted
+   and reported). Matched credits are read on DEV_g, as every rule's credits are; DEV_g's event annotation is a cost that
+   every form of ceiling analysis shares and the retraining pilot does not (it reads record labels on DEV_g only).
+6. Weak segmenter (positive control, not a clinical claim): the source segmenter's decoded units, each kept only if
+   md5('part13weak_<recording id>_<unit index>') mod 100 < 10, fixed and independent of the seed; it shares the source
+   segmenter's frame probabilities. From the weak state, re-annotating boundaries moves to the fully target-trained
+   segmenter (row 6) and re-annotating findings to the fully target-trained labeller on the weak units.
+6b. Second consumer family: every label model is also fitted as gradient-boosted trees (HistGradientBoostingClassifier,
+   100 iterations, learning rate 0.1, 8 leaves, 10 samples per leaf, no early stopping, random_state 0; not tuned) on the
+   same features and rows; every credit, choice and corner exists for both families (keys g_*). Class probabilities of
+   every consumer and oracle at the two decision states are saved (pr_*, g_pr_*), so credits can be read in log-loss
+   (ll = -log max(p of the true class, 1e-6)).
+7. Readings only (no test): the accuracy bracket for both families (BL, BH, GL, GH), the matched rule's decisions with
+   the second family (G2), all log-loss credits of both steps for both families, the corners, abnormal-record recall at the corners, every rule's credits for both steps at
+   both states, the bracket readings for segmentation, refit credit minus realized gain, the interaction, the source
+   segmenter against the target one given re-annotated findings, the share of files where each rule named findings and
+   named the better corner (per direction and state), event F1 of the source, weak and target segmenters, pilot row
+   counts and constant pilot refits, and every untested statistic of the sequence.
+8. One new target population, two sources, one consumer family (multinomial logistic regression on the common presence
+   space), single-seed source models per run seed.
+
+## Design (per direction d in {hf2icbhi, spr2icbhi}, seed, ICBHI outer group g)
+Everything as Part 12 (run_crosspop.run_one) except the target (ICBHI) and the two additions above. Segmenter rows:
+0 src, 1 srcw (weak), 2..6 target fractions 1/16, 1/8, 1/4, 1/2, 1; labeller columns: 0 src, 1..5 target fractions.
+Outcome: record-label accuracy on OUT_g's labelled recordings. The transferred state is (0, 0); re-annotating findings on
+all target patients is (0, 5); re-annotating boundaries on all is (6, 0). Decision rules (on DEV_g at state (i, 0), ties
+to findings): textbook (fixed label model, C_own), matched (label model refit on the substituted input of all FIT_g
+patients, D*), pilot-matched (refit on the 1/16 pilot only), annotation-trained (C_perf), retraining pilot (the step
+whose 1/16 retraining gained more on DEV_g).
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order QL, QH, GQL, GQH, M6, M2, M3, M1, M5, M4: each is tested only if the previous one rejected;
+## the order is set from the second rehearsal)
+Statistic: per (direction, seed, group) file, the mean over labelled outcome recordings of the per-recording contrast;
+   T = equal-weight mean of the file means within a direction, then the equal-weight mean of the two directions.
+   Bootstrap: 10,000 replicates; seeds and patients resampled independently within each direction, one patient draw
+   shared across seeds and arms; one-sided p = (1 + replicates on the null side) / 10,001 (for the non-inferiority tests
+   the null side is T <= -margin: 0.02 nats for QL, QH, GQL, GQH); intervals are the 2.5 and 97.5 percentiles.
+Guard (required for a pass): both directions' point estimates on the hypothesised side (above -margin for the
+   non-inferiority tests).
+QL (bracket, lower side, log-loss): D* - C_own = ll(01) - ll(01r) at (0, 0) > -0.02 nats.
+QH (bracket, upper side, log-loss): C_perf - D* = ll(01r_own) - ll(00) at (0, 0) > -0.02 nats.
+GQL, GQH: QL and QH with the second consumer family.
+M1 (stakes): acc(0, 5) - acc(6, 0) > 0: on ICBHI, re-annotating findings on all patients buys more than boundaries.
+M2 (the matched rule decides right): acc(corner of the matched rule's choice) - acc(the other corner) > 0.
+M6 (positive control): at the weak-segmenter state, acc(corner of the matched rule's choice) - acc(other corner) > 0:
+   when boundaries are the bottleneck the matched rule names them.
+M3 (from a pilot): acc(corner of the pilot-matched rule's choice) - acc(the other corner) > 0.
+M5 (matched beats textbook): acc(matched choice's corner) - acc(textbook choice's corner) > 0.
+M4 (same annotation, better decision): acc(pilot-matched choice's corner) - acc(retraining pilot's choice's corner) > 0.
+
+## Rehearsal results (ICBHI validation rows: {'hf2icbhi': 113, 'spr2icbhi': 113} labelled recordings per direction; seeds {'hf2icbhi': [42, 123, 456], 'spr2icbhi': [42, 123, 456]}; seeds and patients resampled, crossed; decisions and outcomes both on the validation file, so decision statistics are optimistic; every rehearsal file was produced by run_mca.py and its imports exactly as hashed below; the scorer's test order and this text were completed after reading it)
+QL: +0.2717 [+0.2114, +0.3553], one-sided p 0.0002 (margin 0.02; hf2icbhi +0.3129, spr2icbhi +0.2305)
+QH: +0.1678 [-0.0040, +0.3426], one-sided p 0.0167 (margin 0.02; hf2icbhi +0.2590, spr2icbhi +0.0765)
+GQL: +0.6396 [+0.3118, +1.0499], one-sided p 0.0002 (margin 0.02; hf2icbhi +0.8649, spr2icbhi +0.4144)
+GQH: +0.5755 [-0.0070, +1.3937], one-sided p 0.0202 (margin 0.02; hf2icbhi +1.0933, spr2icbhi +0.0577)
+M6: +0.0457 [-0.1183, +0.1684], one-sided p 0.2777 (margin 0.00; hf2icbhi +0.1032, spr2icbhi -0.0118)
+M2: +0.0088 [-0.0990, +0.0854], one-sided p 0.4326 (margin 0.00; hf2icbhi -0.0737, spr2icbhi +0.0914)
+M3: +0.0088 [-0.0936, +0.0841], one-sided p 0.4244 (margin 0.00; hf2icbhi -0.0737, spr2icbhi +0.0914)
+M1: +0.0088 [-0.0963, +0.0801], one-sided p 0.4344 (margin 0.00; hf2icbhi -0.0737, spr2icbhi +0.0914)
+M5: +0.0000 [+0.0000, +0.0000], one-sided p 1.0000 (margin 0.00; hf2icbhi +0.0000, spr2icbhi +0.0000)
+M4: -0.0147 [-0.1164, +0.0637], one-sided p 0.6536 (margin 0.00; hf2icbhi -0.0737, spr2icbhi +0.0442)
+Readings: acc_src +0.4646 [+0.3910, +0.5470] (hf2icbhi +0.5280, spr2icbhi +0.4012); acc_weak +0.3717 [+0.2562, +0.5090] (hf2icbhi +0.4484, spr2icbhi +0.2950); acc_lab +0.4705 [+0.3851, +0.5205] (hf2icbhi +0.4661, spr2icbhi +0.4749); acc_seg +0.4617 [+0.3850, +0.5304] (hf2icbhi +0.5398, spr2icbhi +0.3835); acc_both +0.4749 [+0.3834, +0.5349] (hf2icbhi +0.4749, spr2icbhi +0.4749); acc_weak_lab +0.4218 [+0.3210, +0.5779] (hf2icbhi +0.4366, spr2icbhi +0.4071); gain_lab_full +0.0059 [-0.1132, +0.0863] (hf2icbhi -0.0619, spr2icbhi +0.0737); gain_seg_full -0.0029 [-0.0917, +0.0347] (hf2icbhi +0.0118, spr2icbhi -0.0177); gain_lab_full_weak +0.0501 [-0.0676, +0.1860] (hf2icbhi -0.0118, spr2icbhi +0.1121); gain_seg_full_weak +0.0900 [-0.0431, +0.1857] (hf2icbhi +0.0914, spr2icbhi +0.0885); credit_seg +0.0265 [+0.0019, +0.0542] (hf2icbhi +0.0147, spr2icbhi +0.0383); credit_lab +0.2375 [+0.1203, +0.3465] (hf2icbhi +0.2891, spr2icbhi +0.1858); credit_seg_refit +0.0472 [+0.0000, +0.1185] (hf2icbhi -0.0029, spr2icbhi +0.0973); credit_lab_refit +0.3304 [+0.2423, +0.4548] (hf2icbhi +0.3097, spr2icbhi +0.3510); credit_seg_pilot -0.1386 [-0.2488, -0.0444] (hf2icbhi -0.1976, spr2icbhi -0.0796); credit_lab_pilot +0.1740 [+0.0114, +0.3671] (hf2icbhi +0.2212, spr2icbhi +0.1268); credit_seg_weak +0.0678 [-0.0857, +0.1755] (hf2icbhi +0.0413, spr2icbhi +0.0944); credit_lab_weak +0.0339 [-0.0059, +0.0809] (hf2icbhi +0.0295, spr2icbhi +0.0383); credit_seg_refit_weak +0.1401 [+0.0018, +0.2711] (hf2icbhi +0.0767, spr2icbhi +0.2035); credit_lab_refit_weak +0.0885 [-0.0461, +0.2653] (hf2icbhi +0.0295, spr2icbhi +0.1475); cperf_lab +0.3392 [+0.2075, +0.4600] (hf2icbhi +0.3422, spr2icbhi +0.3363); cperf_seg +0.0221 [-0.0058, +0.0522] (hf2icbhi +0.0029, spr2icbhi +0.0413); bracket_lo_seg +0.0206 [-0.0220, +0.1061] (hf2icbhi -0.0177, spr2icbhi +0.0590); bracket_hi_seg -0.0251 [-0.1100, +0.0110] (hf2icbhi +0.0059, spr2icbhi -0.0560); refit_minus_realized +0.3245 [+0.2212, +0.4811] (hf2icbhi +0.3717, spr2icbhi +0.2773); interaction +0.0973 [+0.0409, +0.1510] (hf2icbhi +0.1150, spr2icbhi +0.0796); src_vs_seg1_given_lab1 -0.0044 [-0.0362, +0.0338] (hf2icbhi -0.0088, spr2icbhi +0.0000); abn_src +0.4884 [+0.3667, +0.6361] (hf2icbhi +0.4907, spr2icbhi +0.4861); abn_lab +0.5995 [+0.4991, +0.7029] (hf2icbhi +0.5741, spr2icbhi +0.6250); abn_seg +0.5556 [+0.4550, +0.7072] (hf2icbhi +0.5185, spr2icbhi +0.5926); abn_both +0.6481 [+0.5725, +0.7604] (hf2icbhi +0.6481, spr2icbhi +0.6481).
+Decisions (share naming findings / share naming the better corner): hf2icbhi|transferred|fixed 1.00 / 0.00; hf2icbhi|transferred|matched 1.00 / 0.00; hf2icbhi|transferred|pilot-matched 1.00 / 0.00; hf2icbhi|transferred|perf 1.00 / 0.00; hf2icbhi|transferred|retrain-pilot 0.00 / 1.00; hf2icbhi|transferred|fixed-g 0.67 / 0.67; hf2icbhi|transferred|matched-g 1.00 / 0.33; hf2icbhi|transferred|pilot-matched-g 0.33 / 0.33; hf2icbhi|transferred|perf-g 1.00 / 0.33; hf2icbhi|transferred|retrain-pilot-g 0.33 / 0.33; hf2icbhi|weak|fixed 0.33 / 0.67; hf2icbhi|weak|matched 0.00 / 1.00; hf2icbhi|weak|pilot-matched 0.33 / 0.67; hf2icbhi|weak|perf 0.00 / 1.00; hf2icbhi|weak|retrain-pilot 0.00 / 1.00; hf2icbhi|weak|fixed-g 1.00 / 1.00; hf2icbhi|weak|matched-g 1.00 / 1.00; hf2icbhi|weak|pilot-matched-g 0.33 / 0.33; hf2icbhi|weak|perf-g 0.67 / 0.67; hf2icbhi|weak|retrain-pilot-g 0.33 / 0.33; spr2icbhi|transferred|fixed 1.00 / 1.00; spr2icbhi|transferred|matched 1.00 / 1.00; spr2icbhi|transferred|pilot-matched 1.00 / 1.00; spr2icbhi|transferred|perf 1.00 / 1.00; spr2icbhi|transferred|retrain-pilot 0.67 / 0.67; spr2icbhi|transferred|fixed-g 1.00 / 1.00; spr2icbhi|transferred|matched-g 1.00 / 1.00; spr2icbhi|transferred|pilot-matched-g 0.33 / 0.33; spr2icbhi|transferred|perf-g 1.00 / 1.00; spr2icbhi|transferred|retrain-pilot-g 0.00 / 0.00; spr2icbhi|weak|fixed 0.00 / 0.00; spr2icbhi|weak|matched 0.33 / 0.33; spr2icbhi|weak|pilot-matched 0.33 / 0.33; spr2icbhi|weak|perf 0.00 / 0.00; spr2icbhi|weak|retrain-pilot 0.33 / 0.33; spr2icbhi|weak|fixed-g 0.67 / 0.67; spr2icbhi|weak|matched-g 0.67 / 0.67; spr2icbhi|weak|pilot-matched-g 0.33 / 0.33; spr2icbhi|weak|perf-g 0.33 / 0.33; spr2icbhi|weak|retrain-pilot-g 0.33 / 0.33.
+Pilot rows (boundaries, findings) per direction {'hf2icbhi': [14, 35], 'spr2icbhi': [14, 35]}; constant pilot refits {'hf2icbhi': 0, 'spr2icbhi': 0}.
+
+## Honest outcome statements, written in advance
+Incomplete run: if any frozen (direction, seed, group) file cannot be produced after a logged crash fix, score_part13.py
+   refuses, nothing is scored, and the paper says Part 13 was not completed.
+M1 pass: on ICBHI too, re-annotating findings bought X more accuracy than re-annotating boundaries. M1 not rejected (or
+   guard failed): the step to re-annotate was not shown to be the findings on ICBHI; the paper says so and reports the
+   rest as readings marked "not tested".
+M2 pass: the matched rule named the better corner (accuracy advantage X). M2 not rejected: the matched rule was not shown
+   to decide right on a fresh population; the paper does not recommend it as a decision rule.
+M6 pass: when the segmenter was weakened, the matched rule named boundaries where they paid more and was right; it is
+   not a constant.
+   M6 not rejected: the paper says the matched rule was not shown to name segmentation when it should and that its
+   decisions in Parts 12-13 may be those of a constant.
+M3 pass: refit on a 1/16 pilot only, the matched rule still named the better corner. M3 not rejected: the matched rule
+   was not shown to work at pilot cost; the paper says it needs annotated substitutions for the consumer's whole training
+   set.
+QL and QH pass (GQL, GQH): the bracket C_own <= D* <= C_perf held in the trained loss on a fresh population for the
+   labelling step (within 0.02 nats), for the linear (and the tree-ensemble) consumer. Not rejected: the paper reports
+   which side failed, by how much and for which family, and keeps the lemma as a statement under its assumption. The
+   accuracy readings are reported either way.
+Learnability (stated in advance from the first rehearsal): if M1 or M2 fails because re-annotating findings from
+   HF_Lung to ICBHI did not pay while every rule credited findings, the paper says that ceiling-type credits, matched or
+   not, measure the value of perfect annotation and cannot see whether the target set is large enough to learn the step,
+   and reports the retraining pilot's choices next to them.
+M5 pass: the matched rule's choices realized more than the textbook rule's. M5 not rejected: the two rules' choices were
+   not shown to differ in value on ICBHI (they may have agreed); the paper reports their choice shares.
+M4 pass: with the same annotated pilot, the matched rule decided better than retraining the pilot. M4 not rejected: the
+   paper reports both rules' choice shares and makes no claim of a better decision at equal annotation.
+Guard failure: reported as rejected on the pooled statistic without the pass wording, with the disagreeing direction named.
+
+## Analysis plan
+p13_reh.bat (development, no outcome) builds the icbhi_rec label file and feature copies, then runs the rehearsal for both
+directions (target taggers on ICBHI FIT rows, read on ICBHI VALIDATION rows). p13_run.bat runs run_mca.py cf for hf2icbhi
+and spr2icbhi with the frozen seeds. The runner is refused unless this Part reads "# Part 13 (FROZEN YYYY-MM-DD HH:MM
++-hhmm" with a stamp not in the future and with the code hash, constants sha256 and artifact fingerprint below,
+PV3_TEST=1, the seeds equal the frozen list for that direction, no SCORED marker exists and no STARTED_mca_<direction>
+marker exists (a second launch needs PV3_CRASHFIX=1, which re-runs only (seed, group) files that are missing,
+unreadable, stamped with another hash or incomplete). Each (seed, group) file is written atomically and stamped with
+the hash; outcomes are saved, never printed. Then score_part13.py once: refused unless frozen (code hash and constants
+sha256; the artifact fingerprint is checked by the runner); refuses if any frozen dev or out file is missing, carries
+another hash, lacks a key or has a wrong shape, or if a direction's outcome records differ between seeds; checks every
+file before writing the one-read marker, which records the sha256 of every file; it may be re-run only under
+PV3_CRASHFIX=1 while part13_summary.json does not exist. Then make_part13_tables.py. Nothing else is re-run.
+Part-13 hash: bd3a90c4ac70
+Constants sha256: ce31dbcfee93b42d6b30789125c74922cad95c2a24747decafa9ff89da8a80cf
+Artifact fingerprint: 3c830a205b11
+
+## Log
+2026-10-15 (local session): post hoc Part-12 decision readings (posthoc/posthoc_part12_rules.py); prior-art sweep
+wf_5bcce8dc; Part-13 code written and tested locally (tests/test_part13.py, 8 tests); this text.
+2026-10-15 18:22 -0400 (local session): Part 13 FROZEN; p13_run.bat launched after this commit.

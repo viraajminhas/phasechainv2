@@ -1,0 +1,203 @@
+\pdfminorversion=4
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage[T1]{fontenc}
+\usepackage{url}
+\usepackage{balance}
+\usepackage{tikz}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\pdfinfo{/Title (PhaseChain: Step-Level Attribution and Matched Training for Auscultation and ECG Pipelines) /Author (Viraaj Minhas)}
+\usetikzlibrary{positioning,decorations.pathreplacing,calc}
+\definecolor{realblue}{HTML}{1c5cab}
+\definecolor{annorange}{HTML}{c8322f}
+\definecolor{inkgrey}{HTML}{6b6a66}
+\newcommand{\ci}[2]{{\footnotesize[#1,\,#2]}}
+\input{numbers}
+\input{numbers_repair}
+\input{numbers_repair_orig}
+\input{numbers_method}
+\input{numbers_edt}
+\input{numbers_e8}
+\input{numbers_crossfit}
+\input{numbers_scorecard}
+\input{numbers_prereg}
+\input{numbers_design}
+\input{numbers_compose}
+\input{numbers_compose_extra}
+\input{numbers_external}
+\input{numbers_explore}
+\input{numbers_hf}
+\input{numbers_hf_extra}
+\input{numbers_hf_robust}
+\input{numbers_transfer}
+\input{numbers_posthoc}
+\input{numbers_part10}
+\input{numbers_part10_extra}
+\input{numbers_part10_posthoc}
+\input{numbers_part11}
+\input{numbers_part11_derived}
+\input{numbers_part12}
+\input{numbers_part13}
+\input{numbers_posthoc13}
+\input{numbers_part14}
+\input{numbers_part15}
+\input{numbers_part16}
+\input{numbers_posthoc_v15}
+\input{numbers_part17}
+\input{numbers_part18}
+\input{numbers_part19}
+\input{numbers_part20}
+\input{numbers_part21}
+\input{numbers_part22}
+\input{numbers_part23}\input{numbers_posthoc_e2e}\input{numbers_posthoc_e2e_bal}
+
+\begin{document}
+\bstctlcite{IEEEexample:BSTcontrol}
+
+\title{PhaseChain: Step-Level Attribution and Matched Training for Auscultation and ECG Pipelines}
+\author{\IEEEauthorblockN{Viraaj Minhas}
+\IEEEauthorblockA{\textit{High school student}\\
+\textit{Green Level High School}\\
+Cary, North Carolina, USA\\
+viraajminhas2009@gmail.com}}
+\maketitle
+
+\begin{abstract}
+Many clinical AI systems are pipelines: one model finds events in a signal, another labels each event with a finding, and a downstream model, the \emph{consumer}, turns the findings into a diagnosis. Such pipelines are usually trained on annotated inputs (hand-marked correct answers) and debugged by ceiling analysis, which swaps one step's output for annotation with the consumer fixed. We show that both habits are biased by what the consumer was trained on, and that the bias has a classical form: a consumer trained on a noisy step learns to trust it less, so ceiling analysis under-credits the step, as a regression slope fitted on a noisy measurement shrinks, while a consumer trained on annotation over-credits it. PhaseChain removes the bias with \emph{consumer matching}: each consumer is trained, and each step credited, on what its upstream actually produces. In pre-registered experiments on held-out patients (never used for training) from three lung-sound populations and three electrocardiogram (ECG) databases, every bound test in the training loss passed (ten of ten). With the step's reliability set by construction, the predicted equalities held for least-squares consumers; the paper's logistic consumer followed their direction, not their sizes, and recovered the predicted slopes once the label was made uncertain given the annotation. Keeping whichever consumer scored better on development patients beat the status quo, a consumer trained on annotation, by \PvSafeMinusSq{} on average and never lost more than \PvSafeWorstLoss{} (pre-registered in ECG); in net benefit it stayed non-inferior to a recalibrated status quo, while most of matched training's own gain there was calibration. After moving from adults to children, the matched credit removed a false ceiling that ceiling analysis reported, and when an ECG pipeline's bottleneck (the step whose errors cost the most) was moved on purpose to the beat detector, the matched-credit rule named the new bottleneck and outperformed always re-annotating findings, as the textbook rule also did.
+\end{abstract}
+
+\begin{IEEEkeywords}
+pipeline training, error attribution, ceiling analysis, regression dilution, value of information, respiratory sounds, ECG, pre-registration
+\end{IEEEkeywords}
+
+% ======================================================================
+\section{Introduction}
+Clinical machine-learning systems are often pipelines. An auscultation system (listening to the chest with a stethoscope) cuts a recording of lung sounds into sound events (\emph{segmentation}), labels each event with a \emph{finding} such as a crackle or a wheeze (\emph{labeling}), and a \emph{consumer} model assigns a \emph{record label} \cite{kala2026}; an electrocardiogram (ECG) system detects heartbeats, classifies them and labels the recording. Two habits shape how such systems are built. Their parts are trained on annotated inputs \cite{rocha2019icbhi,koh2020cbm}, although in use each part receives its upstream's imperfect output. And their errors are attributed by \emph{ceiling analysis} \cite{ng2018mly,nushi2017troubleshooting,parikh2011debugging}: replace one step's output with the annotation, re-run the later steps with the consumer fixed, and credit the step whose substitution corrects the most errors. The credited step, the \emph{bottleneck}, is where annotation money goes.
+
+Both habits ignore what the consumer was trained on. When we moved a lung-sound pipeline from adults to children, it scored \PcAccSrcHS{} in record accuracy yet flagged only \PcAbnSrcHS{} of the abnormal children, and ceiling analysis credited the findings step with \PcCreditLabHS{}, so annotation would have gone elsewhere; re-annotating findings bought \PcGainLabFullHS{} in accuracy and raised that share (the sensitivity) to \PcAbnLabHS{}. The consumer, fitted on a findings step that no longer worked, had learned to ignore it, so perfect findings looked worthless: a \emph{false ceiling}. A consumer trained on annotated findings had the opposite flaw: it trusted them, and on the real ones it scored \PvAccPerfRealHS{}, against \PcAccSrcHS{} for the consumer trained on real output.
+
+\textbf{Contributions.} (i) \emph{Theory}: ceiling analysis gives only a bound on what annotating a step is worth, too low or too high depending on how the consumer was trained; the overshoot equals the accuracy gained by retraining the consumer; and in the simplest case both errors come from one number, the step's reliability, so a false ceiling is the classic regression dilution of statistics. (ii) \emph{Method}: PhaseChain, which fits both consumers on annotated patients from the target population (the one the pipeline will serve), chooses the one to deploy on a small separate development set, and flags false ceilings before annotation is bought. (iii) \emph{Evidence}: fourteen pre-registered experiments in two clinical domains, scored on held-out patients, including a positive control (the bottleneck moved on purpose).
+
+\textbf{Related work.} Training a downstream model on its upstream's held-out predictions is jackknifing or stacking \cite{agic2017jackknifing,wolpert1992stacked}. Re-learning the consumer after an annotation swap measured the room for improvement in scene understanding \cite{mottaghi2016humanmachine}, and in concept bottleneck models true concepts help a label predictor trained on true concepts more than one trained on predicted ones \cite{koh2020cbm,shin2023closer}; the lemma places the matched credit between these two gains. The matched credit is the decision-theoretic value of perfect information when the decision rule may be re-optimized \cite{howard1966ivt}, and a fit on an error-prone input is shrunk by its reliability \cite{spearman1904proof,frost2000dilution}. To our knowledge no prior work connects this shrinkage to ceiling analysis.
+
+% ======================================================================
+\section{Method}
+\label{sec:method}
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\input{fig1_body}}
+\caption{PhaseChain at a glance. (1) A pipeline's consumer reads the real output of its upstream steps; ceiling analysis swaps one step's output for its annotation. (2) Three ways to credit the swap (the score on annotation minus the score on real output), differing in what the consumer reading each input was trained on (blue: the pipeline's real output; red: annotation). (3) The textbook and annotation-trained credits bracket the true value of perfect annotation; in the simplest case both gaps are set by the step's reliability. (4) What PhaseChain does with them.}
+\label{fig:schema}
+\end{figure}
+\textbf{Three ways to credit a step.} Ceiling analysis credits a step by replacing its output with the annotation, the correct answer, and measuring how much the record-level diagnosis improves. How much it improves depends on which consumer reads the replaced input, so we compute the credit three ways (Fig.~\ref{fig:schema}). The \emph{textbook credit} uses a consumer trained on the pipeline's real, imperfect output, as a deployed system has. The \emph{annotation-trained credit} uses a consumer trained on annotated inputs, as a system trained on a public annotated dataset has. The \emph{matched credit} gives each input its own consumer: the one trained on real output reads real output, and the one trained on annotation reads annotation. It is what annotating the step perfectly is truly worth once the consumer may adapt. All three are \emph{executed}: computed by re-running the pipeline, refitting the consumers on training patients and scoring them on held-out patients, with every step applied only to patients it was not trained on.
+
+\textbf{What always holds.} If each consumer is the best one for the data it was trained on, two things follow (the \emph{lemma}; proof in the supplement). First, ceiling analysis only gives a bound: the textbook credit is never above the matched credit and the annotation-trained credit never below it. Second, on the real pipeline a consumer trained on real output (\emph{matched training}: it sees in training what it will see in use) beats one trained on annotation by exactly how far the annotation-trained credit overshoots, the \emph{over-credit gap}; that gap is what retraining the consumer buys. The guarantee holds in the loss the consumers are trained on (log-loss here: minus the log of the probability the consumer gives the true label) and only roughly in accuracy, so the bound tests use log-loss.
+
+\textbf{Why: regression dilution.} In the simplest case, a linear consumer (a weighted sum of its inputs) reading a step whose output is the correct answer plus random noise, both errors come from one number, the step's \emph{reliability}: the share of its output that is signal rather than noise. A consumer trained on a noisy step learns to trust it less, just as a slope fitted on a noisy measurement shrinks toward zero \cite{spearman1904proof,frost2000dilution}. Handed perfect input, it still under-uses it, so the textbook credit equals the true value times the reliability, a \emph{false ceiling}; the annotation-trained credit equals the true value divided by it, and the true value is their geometric mean, the square root of their product (proof in the supplement). The less reliable a step, as when it is moved to a population it was not trained on, the larger both errors.
+
+\textbf{PhaseChain in practice.} PhaseChain is named for the chain of pipeline steps it audits. Take annotated training patients from the target population and the pipeline's outputs on them from models not trained on those patients (cross-fitted). Train two consumers, one on real output and one on annotation, and compute the three credits for each step. Deploy the consumer that scores better on separate development patients. Re-annotate the step with the largest matched credit (the \emph{matched-credit rule}; the \emph{textbook rule} uses the textbook credit). Before paying for annotation, compare the pipeline with an end-to-end model (one model from signal to record label, with no steps). The matched credit bounds what re-annotating a step (annotating it on the target patients and retraining it) can buy, a bound reached only if the step can learn from the annotation.
+
+
+% ======================================================================
+\section{Setup}
+\label{sec:setup}
+\textbf{Data.} Lung sounds: SPRSound \cite{zhang2022sprsound} (children), HF\_Lung\_V1 \cite{hsu2021hflung} (adults; recording clusters stand in for patient IDs) and ICBHI 2017 \cite{rocha2019icbhi} (adults); record label normal, continuous adventitious sounds (CAS; wheezes), discontinuous ones (DAS; crackles), or both. ECG: the MIT-BIH Arrhythmia \cite{moody2001mitdb}, MIT-BIH Supraventricular Arrhythmia (SVDB) \cite{greenwald1990svdb} and St Petersburg INCART databases (PhysioNet \cite{pollard2026physionet}), 30-s windows labeled by whether supraventricular and ventricular ectopic beats (abnormal beats from the upper or lower chambers) occur.
+
+\textbf{Pipelines.} Lungs: frames (short time slices) from a frozen (not further trained) Audio Spectrogram Transformer (AST) \cite{gong2021ast} feed a segmenter and a labeler that are small recurrent networks (bidirectional GRUs), trained separately; ECG: a small convolutional network (1-D CNN) detects beats and another classifies them. The consumer is a multinomial logistic regression, a linear classifier (also trees or small neural networks in three lung experiments), on three inputs: each of the two finding types' highest probability in the record and their product. Segmentation outputs event boundaries; labeling outputs findings. End-to-end baselines: an attention-pooling network (a learned weighted average of frames) on the frozen AST frames (lungs) and a 1-D CNN on the raw 30-s window (ECG).
+
+\textbf{Pre-registration and statistics.} Each experiment was locked in a timestamped pre-registration (hypotheses, test order, margins, constants and a code hash) before its outcome data were read, and scored once by code that refused to run unless the hashes matched (one re-scored under a corrected metric, one re-locked after a crash, both before any read; supplement).\footnote{This final version replaces the reviewed one after a self-audit found three errors in it (an input derived from annotation, a metric a sound-blind rule could match, and models selected on test data); its learned step verifier did not survive, and all results here are new.} The main text reports only pre-registered tests that passed, those behind its claims (\ScorePassed{} of the series' \ScoreTotal{} tests passed); the supplement lists every test of the fourteen with its estimate and outcome, and the pass counts and misses of the nine earlier experiments. In the fourteen, patients were split into five groups plus a separate development set (about a fifth); every model for a group was built on the other four groups, every choice between consumers was made on the development patients, and the result was scored on the group, over three to five seeds (random restarts; one group, seed and direction is a \emph{run}). Intervals are 95\% intervals from resampling patients and seeds; tests are one-sided at 0.025 and run in a pre-set order that stops at the first failure; a \emph{non-inferiority} test asks whether a method is no worse than its comparison by more than a margin; a test pooled over transfer directions (source to target population; the pooled estimate is the equal-weight mean over directions) also requires every direction to be on the hypothesised side. Numbers without a pre-set threshold are \emph{readings}; \emph{post hoc} marks numbers computed after the results were read. All seven datasets (CirCor heart sounds \cite{oliveira2022circor} in the nine earlier experiments) are public; the pre-registration, code, scored summaries and supplement are available from the author on request.
+
+% ======================================================================
+\section{Results}
+\label{sec:results}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\columnwidth]{fig_results.pdf}
+\caption{Pre-registered results on held-out patients: the estimate (dot) with its 95\% crossed bootstrap interval (patients and seeds resampled independently). The shaded side of each row is where the test would not pass: left of 0, or, for the non-inferiority tests (T1--T4, Y1, Y2, KL, KH, GL, GH, KS, GS, Z2 at margin 0.02), left of the margin, so the shading stops short of 0 (B3's estimate already includes its 0.01 margin, so its threshold is 0); right of 0 for R3, whose hypothesis is below 0. $p$ is below 0.001 for every test except Z2 (0.002) and R3 (0.01). Nats: natural-log units. L0, L1, L4, J1 and J2 are the known-reliability statistics, margins subtracted (supplement). Codes name the experiment (R: adults and children; T: ICBHI; Y: MIT-BIH ECG; Z: end-to-end; K: weakened detector; L: known reliability; G: INCART; J: label noise; B: net benefit); after that letter, L and H are the low and high side of the bracket, S safe selection, A attribution.}
+\label{fig:results}
+\end{figure}
+
+\subsection{The bounds held in the training loss}
+\label{sec:bounds}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.46\columnwidth]{fig_credits.pdf}
+\caption{Credit reported by ceiling analysis against the true value of perfect annotation (the matched credit) for the step under study in fifteen settings (thirteen transfers, two within one population; record accuracy, held-out patients, mean over seeds and groups). Below the dashed line: under-credit; above: over-credit.}
+\label{fig:bracket}
+\end{figure}
+\textbf{Every pre-registered bound test in the training loss passed} (ten of ten; Fig.~\ref{fig:results}): for the findings step on ICBHI 2017 with logistic and tree (gradient-boosted) consumers (T1--T4), in ECG between the MIT-BIH databases (Y1, Y2) and in four directions with a third database, INCART (GL, GH), and for the detection step with a weakened ECG detector (KL, KH). In accuracy, which the consumers do not optimize, the textbook credit stayed at or below the true value in fourteen of fifteen settings and the annotation-trained credit at or above it in nine (Fig.~\ref{fig:bracket}).
+\subsection{The dilution result at a known reliability}
+\label{sec:known}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\columnwidth]{fig_known.pdf}
+\caption{Known reliability: the two credit ratios (textbook over matched, $C_{\mathrm{own}}/D^{*}$, and matched over annotation-trained, $D^{*}/C_{\mathrm{perf}}$) and their geometric mean, against the reliability of a step output built as the annotated presence plus noise, pooled over five populations (held-out patients; 95\% intervals). Dashed: the dilution result's prediction for both ratios; dotted: for the geometric mean.}
+\label{fig:known}
+\end{figure}
+Real steps have unknown reliability, so one experiment set it: each population's true finding labels plus random noise sized to a chosen reliability $\lambda$ from 0.15 to 0.85. \textbf{For consumers fitted by least squares (straight-line fits, the linear case of the theory) the predicted equalities held to within 0.01} (L0; Fig.~\ref{fig:known}, left). \textbf{The paper's logistic consumer followed the direction, not the sizes} (right): its textbook share (textbook over matched credit) rose with reliability at slope \PqSlopeOwnLl{} \ci{\PqSlopeOwnLlLo}{\PqSlopeOwnLlHi} rather than the predicted 1 (L1), reached 1 near $\lambda=0.7$ and 1.17 at 0.85 (a violation of the bound by under 0.005 nats); the geometric mean stayed within a factor \PqGmLlOne{} to \PqGmLlFive{} of the matched credit (L4), and the test of the sizes at tolerance 0.10 failed (L2; L3, next in the fixed order, was then not run). \textbf{A follow-up experiment asked why} (pre-registered; supplement). Every record label here is a function of the annotated findings, so at mild noise both consumers are near-perfect on clean annotation and the under-credit gap closes: the textbook share runs to 1, not to $\lambda$. Weakening the regularizer ($C$ from 1 to $10^{4}$) lowered the over-credit ratio by 0.09 to 0.28 at $\lambda\le0.7$ while the textbook share moved by under 0.04 (J1): the regularizer sets the upper bound's size only. Flipping 30\% of labels at random brought both slopes on $\lambda$ to the law's 1 (\PjBWSlopeOwnThree{} and \PjBWSlopePerfThree{} against \PjBWSlopeOwnZero{} and \PjBWSlopePerfZero{}, $D^{*}$-weighted; J2) but left both ratios above $\lambda$ (J3 failed): the law's dose response holds for this consumer once the label is uncertain given the annotation; its sizes do not.
+\subsection{Training: a safe choice of consumer}
+\label{sec:gap}
+\textbf{Selecting the consumer on development patients kept the gains and avoided the losses.} Matched training's gain equals the over-credit gap in log-loss (Section~\ref{sec:method}); in accuracy it was large from adults to children (\PcBracketHiLabHS{}, where the annotation-trained consumer collapsed) and in ECG (Y3, \PhEOne{}; with INCART, G1, \PwEOne{}), near zero or negative elsewhere (ICBHI, \PeGHiHI{}). Keeping whichever consumer scored better on development patients (\emph{safe selection}) raised accuracy over the status quo (the annotation-trained consumer) by \PvSafeMinusSq{} on average across \PvSafeRuns{} runs and per direction never worse by more than \PvSafeWorstLoss{} (post hoc); pre-registered in ECG (KS on the weakened detectors, GS with INCART), it was non-inferior to the status quo (\PkSOne{} and \PwSOne{}; never worse per direction). In net benefit (pre-registered on the saved ECG probabilities), a clinician's currency \cite{vickers2006decision}, the safe choice stayed non-inferior to a status quo recalibrated on development patients (B3; raw lead 0.007 at threshold 0.5), but the matched consumer's own lead over that recalibrated status quo was not shown (B1, \PnNOne{} \ci{\PnNOneLo}{\PnNOneHi}): recalibration alone recovered \PnRecalGainMid{} of the \PnMatchedMinusSqMid{} gap, so most of that gain is calibration, the cheaper fix; the credits kept their order (supplement).
+
+\subsection{Attribution: false ceilings removed}
+\label{sec:attr}
+\begin{table}[t]
+\caption{Worked example: the lung pipeline moved from adults to children}
+\label{tab:example}
+\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Record accuracy on held-out children & \\
+\midrule
+Consumer trained on real output, reading real output & \PcAccSrcHS\\
+\quad its sensitivity to abnormal children & \PcAbnSrcHS\\
+Consumer trained on annotation, reading real output & \PvAccPerfRealHS\\
+Findings step: textbook credit & \PcCreditLabHS\\
+Findings step: matched credit (true value of perfect annotation) & \PcCreditLabRefitHS\\
+Findings step: annotation-trained credit & \PcCperfLabHS\\
+Gain from re-annotating findings on every child & \PcGainLabFullHS\\
+\quad sensitivity to abnormal children after it & \PcAbnLabHS\\
+Gain from re-annotating boundaries on every child & \PcGainSegFullHS\\
+\bottomrule
+\end{tabular}
+\end{table}
+\textbf{Moving from adults to children, ceiling analysis showed a false ceiling and the matched credit removed it} (Table~\ref{tab:example}). Re-annotating findings on every target patient raised accuracy (the \emph{realized gain}) by \PcGainLabFull{} \ci{\PcGainLabFullLo}{\PcGainLabFullHi} pooled over both directions (\PcGainLabFullHS{} from adults to children) and sensitivity to abnormal records from \PcAbnSrc{} to \PcAbnLab{}, more than re-annotating boundaries (R1). The textbook credit for findings was \PcRTwo{} below the realized gain (R2) and the textbook rule named segmentation in \PvTextbookSegHS\% of runs, costing \PcRThree{} in accuracy against always choosing findings (R3); the matched credit was \PcRFour{} higher (R4) and favored findings in both directions (R5). With INCART as target the matched credit priced findings at \PwCreditLabRefitMI{} and \PwCreditLabRefitSI{} while re-annotating them bought \PwGainLabMI{} and \PwGainLabSI{}, the series' widest learnability gaps (G2 failed; supplement).
+
+\subsection{When the bottleneck moves}
+\label{sec:dose}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\columnwidth]{fig_dose.pdf}
+\caption{Weakening the ECG pipeline's beat detector on purpose. Solid: accuracy gained by re-annotating each step; dashed: its matched credit; held-out patients, averaged over directions, seeds and groups. The matched credit, estimated on development patients, chose detection in \PvDetShareFifty, \PvDetShareThirty, \PvDetShareTwenty{} and \PvDetShareTen\% of runs at 50, 30, 20 and 10\% of beats kept.}
+\label{fig:dose}
+\end{figure}
+In every natural setting (no step weakened on purpose) findings had the larger matched credit and, in seven of ten directions, the larger realized gain (in the other three, all ECG, neither step paid more than 0.03), so no natural setting offered a rule a clear win over always annotating findings; with the lung segmenter weakened on purpose boundaries paid more in three of four settings, yet the matched rule still did not beat always annotating findings (T5; supplement). The positive control moved the bottleneck on purpose: the ECG pipeline's detector was weakened to keep 50, 30, 20 or 10\% of its beats (Fig.~\ref{fig:dose}). \textbf{Once detection was the bottleneck, the matched-credit rule named it and beat always re-annotating findings} by \PkKOne{} \ci{\PkKOneLo}{\PkKOneHi} at the pre-registered primary condition (\PkKeep\% of beats kept; KA); the textbook rule's choice did at least as well (\PkTbMinusFindTwenty{}, a reading). The rule chose on development patients, where detection had the larger matched credit; on held-out patients the matched credit itself still priced findings above detection at 20\% (\PkDstarLabTwenty{} against \PkDstarSegTwenty{}) and favored detection only at 10\% (Fig.~\ref{fig:dose}).
+
+Retraining the classifier on the weak detector's own beats recovered part of that gap in one direction only and did not pass (supplement).
+
+\subsection{Deciding against an end-to-end model}
+\label{sec:e2e}
+\textbf{With its findings annotated, the lung pipeline was non-inferior to an end-to-end model} trained on record labels only (Z2, \PgWTwo{}), while still naming the findings behind each label; the same was not shown in ECG between the MIT-BIH databases (Y5; supplement); without any annotation the pipeline trailed the end-to-end model (\PgWOne{}, a reading). Fine-tuning the backbone made the end-to-end model no stronger (\PuFtMinusFrozen{} pooled); the findings-annotated pipeline was within 0.01 of it pooled (F2) but behind from children to adults (non-inferiority not claimed); with INCART as target the end-to-end CNN beat even the fully re-annotated pipeline (\PwBothMinusEtoEMI{}). Post hoc, the end-to-end model's accuracy rested on the common class: retrained with a class-balanced loss it gained \PyMacroEtoEBalMinusEtoE{} in macro recall (mean recall over the record classes) but lost \PyAccEtoEBalMinusEtoEHSAbs{} in accuracy on children, whereas the fully re-annotated pipeline, read at the same balanced operating point, lost \PyAccWThreePriorMinusWThreeHSAbs{} and led the balanced model in both accuracy (\PyAccWThreePriorMinusEtoEBal{} \ci{\PyAccWThreePriorMinusEtoEBalLo}{\PyAccWThreePriorMinusEtoEBalHi}) and macro recall (\PyMacroWThreePriorMinusEtoEBal{} \ci{\PyMacroWThreePriorMinusEtoEBalLo}{\PyMacroWThreePriorMinusEtoEBalHi}) pooled over the four lung transfers, in every direction but children to adults (supplement).
+
+% ======================================================================
+\section{Limits}
+\label{sec:misses}
+The evidence covers two clinical domains, small consumers on three inputs, frozen features, and record accuracy, which is not a clinical currency: on children the transferred pipeline found \PcAbnSrcHS{} of abnormal records (\PcAbnLabHS{} after findings were re-annotated); the net-benefit check covers ECG only. The bounds assume each consumer is the best one for its training data. The dilution result is exact for least-squares consumers; for the paper's logistic consumer it gave the direction, and the two biases stayed mirror images (their geometric mean near the matched credit), not the sizes; the real steps' reliability was not measured. The safe-selection result is post hoc except in ECG (KS, GS, B3). The positive control's bottleneck is constructed and its development patients were few (10 and 18); the matched credit prices perfect annotation and does not see whether a step can learn from it. Test orders and the positive control's primary condition were set from rehearsals (disclosed). ICBHI was used in the series' first six experiments (with a different record label); the author had seen the 2022 challenge's SPRSound test split before the fourteen.
+
+% ======================================================================
+\section{Conclusion}
+A pipeline's downstream model should be trained, and its steps credited, with what its steps actually produce. Ceiling analysis with a consumer fitted on real output is diluted by the step's unreliability and inflated with one fitted on annotation; the matched credit lies between, and the inflation is what matched training buys. In two clinical domains the bounds held in every pre-registered test in the training loss, choosing the consumer on development patients never cost meaningful accuracy or net benefit, and the matched credit removed a false ceiling after transfer while its rule named a bottleneck moved on purpose. The same bracket applies wherever a trained model reads a predicted input and is debugged with the true one, provided each model is the best fit to its own input.
+
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}

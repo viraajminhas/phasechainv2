@@ -1,0 +1,60 @@
+# Part 16 (FROZEN 2026-10-15 21:02 -0400): Is the pipeline worth having? An end-to-end model on the target's record labels against the ported pipeline.
+
+Code (all in the frozen hash below; the list is part16_gate.HASHED): run_e2e16.py, score_part16.py, make_part16_tables.py,
+make_part16_rehearsal.py, freeze_part16.py, part16_gate.py, p16_run.bat; Part 9's run_transfer.py (the clip classifier,
+imported unchanged) and Parts 10-13's helpers (splits, loaders), unchanged since their freezes; pv3/*. Tests (not hashed):
+tests/test_part16.py.
+
+## Disclosures
+1. Designed on 2026-10-15 after Parts 10-13 were read and Part 14 was frozen, because a reviewer would ask whether a
+   pipeline is worth having against a model trained end to end on record labels. The pipeline arms are Parts 12-13's saved
+   outcome predictions (read before: Part 12 on 2026-10-11, Part 13 on 2026-10-15); only the end-to-end predictions are new.
+   The comparison is therefore paired against known pipeline accuracies; the end-to-end accuracy on these outcome rows has
+   never been computed.
+2. End-to-end model: Part 9's clip classifier (attention pooling over the frozen AST frames, trained on record labels),
+   unchanged; epochs from Part 9's cache for SPRSound (10) and HF_Lung (4); ICBHI's by Part 9's procedure (5-fold CV inside
+   ICBHI FIT, seed 42) in the rehearsal: 9, cached in e2e16/clip_epochs_icbhi_rec.json (Part 9's cache file is not touched).
+   Part 9 found this classifier below the majority label on SPRSound 2022 in-domain; it is untuned.
+3. Development evidence: the rehearsal below, which paired end-to-end validation predictions with the Parts 12-13 rehearsal
+   files on the same validation rows. It showed the end-to-end model ABOVE the transferred pipeline (W1 -0.052) and close
+   to the re-annotated pipeline (W2 +0.012, W3 +0.021); the hypotheses were therefore set as non-inferiority of the
+   annotated pipeline (margin 0.02), and W1 is a reading.
+4. Same splits, seeds and outcome rows as Parts 12-13 (checked row for row by the scorer); for ICBHI one end-to-end file
+   per (seed, group) serves both directions.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order W3, W2: each tested only if the previous one rejected)
+Statistic: per (direction, seed, group), the mean over labelled outcome recordings of the per-recording contrast; equal
+   weight over files within a direction, then over the four directions (hf2spr, spr2hf, hf2icbhi, spr2icbhi). Bootstrap:
+   10,000 replicates, seeds and patients (clusters) resampled within each direction, crossed; p = (1 + replicates with
+   T <= -0.02) / 10,001.
+Guard: every direction's point estimate above -0.02.
+W3: fully re-annotated pipeline minus end-to-end > -0.02.
+W2: pipeline with findings re-annotated on all target patients (source segmenter kept) minus end-to-end > -0.02.
+Reading: W1, transferred pipeline (target record labels only, as the end-to-end model) minus end-to-end.
+
+## Rehearsal results (VALIDATION rows: {'hf2spr': 211, 'spr2hf': 1010, 'hf2icbhi': 113, 'spr2icbhi': 113} labelled recordings per dataset; seeds ['hf2icbhi_123', 'hf2icbhi_42', 'hf2icbhi_456', 'hf2spr_123', 'hf2spr_1234', 'hf2spr_42', 'hf2spr_456', 'hf2spr_789', 'spr2hf_123', 'spr2hf_42', 'spr2hf_456', 'spr2icbhi_123', 'spr2icbhi_42', 'spr2icbhi_456']; seeds and patients resampled, crossed; every rehearsal file was produced by run_e2e16.py and its imports exactly as hashed below; the scorer's test order and this text were completed after reading it)
+W3: +0.0210 [-0.0638, +0.0865], one-sided p 0.1880 (margin 0.02; hf2spr +0.0199, spr2hf +0.0937, hf2icbhi -0.0147, spr2icbhi -0.0147)
+W2: +0.0122 [-0.0617, +0.0671], one-sided p 0.2227 (margin 0.02; hf2spr +0.0161, spr2hf +0.0710, hf2icbhi -0.0236, spr2icbhi -0.0147)
+Readings: acc_e2e +0.5770 [+0.5057, +0.6490] (hf2spr +0.7896, spr2hf +0.5389, hf2icbhi +0.4897, spr2icbhi +0.4897); acc_pipe_src +0.5253 [+0.4477, +0.6110] (hf2spr +0.7479, spr2hf +0.4241, hf2icbhi +0.5280, spr2icbhi +0.4012); acc_pipe_lab +0.5891 [+0.5326, +0.6378] (hf2spr +0.8057, spr2hf +0.6099, hf2icbhi +0.4661, spr2icbhi +0.4749); acc_pipe_full +0.5980 [+0.5394, +0.6426] (hf2spr +0.8095, spr2hf +0.6327, hf2icbhi +0.4749, spr2icbhi +0.4749); W1 -0.0517 [-0.1079, -0.0007] (hf2spr -0.0417, spr2hf -0.1149, hf2icbhi +0.0383, spr2icbhi -0.0885).
+
+## Honest outcome statements, written in advance
+W3 pass: with event annotation the pipeline was not worse than an end-to-end model on record labels, and it also names the
+   findings. Not rejected: the paper says the pipeline was not shown to match an end-to-end model even with full annotation.
+W2 pass: re-annotating findings alone (keeping the transferred segmenter) matched the end-to-end model. Not rejected: said.
+W1 (reading): if negative, the paper says that with record labels only, an end-to-end model beat the transferred pipeline,
+   so the pipeline's case on a new population rests on annotating its findings, which is where consumer matching applies.
+Incomplete run: nothing is scored and the paper says so.
+
+## Analysis plan
+p16_run.bat runs run_e2e16.py cf for sprsound, hflung and icbhi_rec with seeds 42, 123, 456, 789, 1234; refused unless
+frozen (code hash, constants sha256, artifact fingerprint), PV3_TEST=1, the frozen seeds, no SCORED marker and no STARTED
+marker (crash fix only under PV3_CRASHFIX=1, missing files only). Then score_part16.py once (marker with sha256 manifest of
+the Part-16 files; refuses if any file is missing, wrongly stamped or has outcome rows that differ from the Part-12/13
+file), then make_part16_tables.py.
+Part-16 hash: 6532cb4906c4
+Constants sha256: a0b71021bd84f89f8779fb9005bb7e94c07ecf38f5e6deafddae1f3c14c2b689
+Artifact fingerprint: 112777d1fe88
+
+## Log
+2026-10-15 (local session): Part-16 code written; rehearsal run (ICBHI epochs computed); this text.
+2026-10-15 21:02 -0400 (local session): Part 16 FROZEN; p16_run.bat launched after this commit.

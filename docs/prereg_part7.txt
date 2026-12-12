@@ -1,0 +1,74 @@
+
+# Part 7 (FROZEN 2026-10-07 09:27 -0400): external replication of the frozen composed cascade on later SPRSound test sets
+
+Design and code: build_spr_ext.py (data build), run_external.py (runner), make_external_tables.py (scoring),
+check_ext_build.py (pre-freeze sanity checks), probe_sprsound_external.py (annotation inventory). The method is Part 6
+unchanged: run_external.py calls run_compose.py's own functions, trains on the identical FIT recordings with the same
+seeds, and the Part-7 hash covers every Part-6 method and scoring file. Run once: external_test.bat.
+
+## Disclosures
+1. Part 6's test results are known (read 2026-10-07 about 09:20 -0400): C1, C2, C3, C5 passed; C4 (composed minus the
+   majority constant on the 41-patient SPRSound test split) missed with +0.034 [-0.083, +0.158], above the constant on
+   every seed. Part 7 was conceived after that read, to test the frozen method on many more unseen patients. It is a
+   replication, not a new method; nothing in the method was changed after the Part-6 read.
+2. The external data are the SPRSound test sets released for the BioCAS 2023, 2024 and 2025 challenges (already on
+   disk with the public SPRSound repository). No model in this project had ever been run on them. Before this freeze
+   the following were seen, all from annotations or the build, none from a model: per-set recording and patient
+   counts, record-label and event-type distributions (probe_sprsound_external.py), the build logs, and
+   check_ext_build.py (per-set recordings, patients, record-labelled class counts, median detector cycles and
+   annotated units, recordings without detector cycles).
+3. Build (build_spr_ext.py): identical preprocessing, rule-based cycle detector, event parsing, finding and diagnosis
+   ids as the BioCAS-2022 data (the 2022 loader's own functions), and the identical frozen AST encoder; re-extracting 48
+   BioCAS-2022 training recordings with this path reproduces the stored features exactly (max relative error 0).
+   Exclusions by the 2022 loader's rules plus one new rule: 390 files whose name carries no patient number (they
+   cannot be patient-clustered or checked for overlap). 2023 has record labels (Poor Quality -> no diagnosis, as in
+   2022); 2024 and 2025 have event annotations only, so they are scored on findings only.
+4. Patients: none of the external patients appears in BioCAS-2022 train or inter-patient test (by patient number);
+   one patient appears in two of the later sets. Counts after exclusions: 2023 824 recordings, 92 patients (784
+   record-labelled: Normal 495, CAS 135, DAS 133, CAS & DAS 21); 2024 1598 recordings, 323 patients; 2025 1072
+   recordings, 161 patients.
+
+## Method
+Part 6 exactly (joint frame tagger, decoding, unit findings, composability gates on FIT, logistic consumer on
+cross-fitted FIT presence; FIT only; seeds 42, 123, 456, 789, 1234). Comparators as Part 6: status-quo (sq) and
+search-trained (edt) Part-4 finals on the detector's and annotated cycles; the majority constant from FIT + VAL.
+
+## Confirmatory hypotheses (external sets; five seeds; paired within seed; 2000-replicate patient-cluster bootstrap
+## within each set; "CI > 0" = the whole 95% interval above 0). Thresholds fixed here (no development data exist).
+X1 (co-primary). EACH of BioCAS 2023, 2024 and 2025: findings F1, composed cascade minus sq heads on the detector's
+cycles: point >= +0.10, CI > 0, and all five seed-paired differences > 0.
+X2 (co-primary). BioCAS 2023 diagnosis accuracy, composed minus sq heads on the detector's cycles: point >= +0.05,
+CI > 0, all five seed-paired differences > 0; guard: macro recall difference >= -0.02 (point).
+X3 (secondary). BioCAS 2023 diagnosis accuracy, composed minus the majority constant: CI > 0.
+X4 (secondary). BioCAS 2023 diagnosis accuracy, composed minus edt heads on the detector's cycles: point >= -0.03 and
+lower 95% bound >= -0.08.
+Reported, not scored: X5 (composed minus the annotation rule on predicted presence, 2023); executed blame shares of
+composed 2023 errors (as Part 6 C7, with both rule variants); macro recall of every arm; per-set levels of every arm;
+the tagger's labels on annotated units.
+Multiplicity: X1 (three sets) and X2 are co-primary as an intersection (the replication claim needs all four); X3
+and X4 are secondary and uncorrected.
+
+## Predicted outcomes (central guesses, not scored)
+Findings F1 composed 0.45-0.60 on each set, status quo 0.20-0.27. BioCAS 2023 diagnosis: constant about 0.63 (the
+majority share of the record-labelled recordings); status quo 0.50-0.65; composed 0.65-0.78.
+
+## Honest outcome statements, written in advance
+1. X1, X2 and X3 pass: the composed cascade replicates on 576 unseen patients across three later releases and clears
+   the majority-class floor on the larger 2023 set, which Part 6's 41-patient split could not show.
+2. X1 and X2 pass, X3 misses: the gains over the status quo replicate; usefulness against the floor in accuracy is
+   still not shown.
+3. X2 misses: the diagnosis gain does not carry to a later release; the Part-6 diagnosis result is split-specific.
+4. X1 misses on any set: the findings gain does not carry to that release; reported as such.
+
+## Analysis plan
+external_test.bat runs run_external.py for the five seeds, then make_external_tables.py paper_out. run_external.py
+refuses unless this Part reads "# Part 7 (FROZEN YYYY-MM-DD HH:MM +-hhmm" with the Part-7 hash below in its text, the
+stamp is not in the future, and no ext/external_seed*.npz exists; it asserts that the FIT and VAL recordings and their
+features are identical to Part 6's. make_external_tables.py refuses without the freeze, the hash or all five seeds.
+The external sets are read once; nothing is re-run except a logged crash fix.
+Part-7 hash: b5a818f068eb (run_external.py, make_external_tables.py, build_spr_ext.py and every Part-6 hashed file;
+line endings normalised).
+
+## Log
+2026-10-07 (local session): Part 7 drafted after the Part-6 read and the external build checks.
+2026-10-07 09:27 -0400 (local session): Part 7 FROZEN; external_test.bat launched after this commit.

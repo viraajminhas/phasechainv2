@@ -1,0 +1,189 @@
+# Part 10 (FROZEN 2026-10-08 11:04 -0400): Acting on blame. Does executed blame pick the step whose REAL annotation upgrade pays more, and which 2 seconds should a clinician re-listen to?
+
+Code (all in the frozen hash below): part10_gate.py (hash, artifact fingerprint, freeze gate), part10_common.py
+(verbatim copies of patient_folds, unit_presence, annotated_presence and the Part-9 clip classifier; a test checks
+token identity), part10_rules.py (decision rules and outcomes, shared by rehearsal and scorer), run_alloc.py (grid
+runner: rehearsal, cf and hftest modes), run_triage.py (listen-again triage), build_spr_intra.py (clean data),
+make_part10_rehearsal.py (rehearsal -> constants), score_part10.py (two-stage scorer), make_part10_tables.py and
+make_fig_part10.py (paper inputs), freeze_part10.py, launchers p10_runA/B/C.bat; tests/test_part10.py. Design record:
+docs/PART10_BRIEF.md, docs/PART10_SYNTHESIS.md (prior-art search, adversarial design critique, synthesis), and
+docs/PART10_REVIEW_FIXES.md (independent pre-freeze review of this text and the code; every verified issue was fixed or
+is disclosed below). No earlier file changes.
+
+## Disclosures
+1. Designed after all Part 1-9 results, in response to review panels whose agreed request was a pre-registered test of
+   blame-guided REAL fixes on clean data. The closest prior practice is "ceiling analysis" (Ng, Machine Learning
+   Yearning ch. 53-56; CS229 slides): plug in a perfect output for one component, re-run, and work on the component
+   with the largest jump (ch. 55), or on the component farthest from perfect (ch. 56). The search recorded in
+   PART10_SYNTHESIS.md found no study comparing the ceiling-analysis rule with the local-gap rule head to head on real
+   component upgrades scored out of sample; nearby work validates attribution by acting on it in other ways (per-instance
+   repair of agent trajectories; Shapley values over real module upgrades scored in sample). Executed blame here is
+   ceiling analysis with a two-step Shapley split; L1 below is the ch. 56 rule (perfect performance as reference).
+2. Clean data. The SPRSound BioCAS-2022 INTRA-patient test set (379 recordings, 162 patients, all of whom also appear in
+   train2022) was never read by Parts 1-9; only its record-label counts were looked at during the inventory (Normal 241,
+   DAS 75, CAS 42, CAS & DAS 19, Poor Quality 2). It is built (build_spr_intra.py, freeze-gated) only after this freeze.
+3. Out-of-patient outcomes. Every outcome is read on recordings whose patient (SPRSound) or date-device cluster
+   (HF_Lung; clusters only approximate patients) was held out of every model, composer, constant and decision that scores
+   it (outer groups g = md5('part10outer_<id>') mod 5). SPRSound outcomes: FIT rows plus the intra-patient rows of
+   patients who are NOT validation patients (the rehearsal read realized gains on validation recordings, so those
+   patients' other recordings are excluded; the builder prints the counts). VALIDATION rows are never outcomes. FIT
+   recordings were training data in earlier parts, but no Part-10 outcome (the realized gain of a real upgrade of a
+   decoupled pipeline) has been computed on any of them. HF_Lung (arena A2): outcomes are FIT rows of the train folder;
+   decisions use all HF VALIDATION rows (clusters disjoint from FIT). The HF_Lung test set, read once in Part 8, enters
+   only S7, labelled as re-use.
+4. Rehearsal (development): FIT -> VALIDATION only, VALIDATION split by patient into halves (md5('part10_<id>') mod 2;
+   decide on one half, score the other, swap). Iterations, in order: a 4-level grid (5 seeds, SPRSound; no probabilities)
+   08:29-08:40; the 5-level grid with probabilities (10 seeds, SPRSound) about 09:00-10:00; the final fields (L2/L3
+   inputs) on SPRSound (10 seeds) and HF_Lung (5 seeds) 09:35-11:20; triage 5 seeds (first script) 08:50-09:03, and the
+   refactored script about 09:35 and again with the final code before this freeze (identical numbers required). The
+   constants below were set from the final rehearsal by the rules in make_part10_rehearsal.py; the rehearsal results are
+   listed in the block below.
+5. The pipeline under test is a DECOUPLED PhaseChain (segmenter and labeller trained separately so that each step can
+   receive more annotation independently). Anchor: at full data its validation accuracy is 0.819 vs joint PhaseChain 0.832 (same seeds [42, 123, 456, 789, 1234]; tolerance 0.02: met). If the anchor is not met, every claim says "a decoupled
+   PhaseChain".
+6. Changes after the independent pre-freeze review (docs/PART10_REVIEW_FIXES.md): (a) the triage comparator set is the
+   best of {least-confident unit, highest abnormal frame probability, clip attention}, as in the design record; an
+   earlier draft had left the abnormal-probability guide out after seeing that it ties V* on the rehearsal. With it in,
+   the P2 gate fails (below), so triage is NOT a primary; its comparisons with the two other guides are secondary tests
+   (S8, S9) and the tie is reported. (b) The secondary analyses S4-S6 of the design record (forecast rank, easy-first
+   partial-substitution curves, attainable-blame rule) were dropped before this freeze because they were not
+   implemented; S4 below is a different test. (c) The attainability ratio is a reading only: the labelling oracle feeds
+   the composer yes/no presence it never saw in training, so its "oracle jump" is not a ceiling (negative in a share of
+   states, reported); the confirmatory real-fix contrast is S3/S4. (d) The arena-gate stakes criterion is state-level.
+   (e) Collapse flags are computed on the outcome records per model; annotation spend is counted in recordings per arena.
+
+## Levers and cells
+Fractions of training clusters for each step: 1/16, 1/8, 1/4, 1/2, 1 (nested per seed and outer group; the two steps'
+subsets drawn independently). Action = double one step's annotated clusters (real retraining of that step, composer
+refit on cross-fitted presence). Decision states: both fractions <= 1/2 (16 states). Cell = (arena, outer group, seed,
+state). Seeds (frozen in the constants and enforced by the runners and the scorer): A1 42, 123, 456, 789, 1234, 2024, 7, 99, 314, 2718; A2, S7 and triage
+42, 123, 456, 789, 1234. G = 5 outer groups in both arenas.
+
+## Rules (part10_rules.py; read on DEV_g only)
+Blame: phi_seg - phi_lab = M10 - M01 (two-step Shapley with the state's composer as consumer; it prefers the step whose
+single-step oracle fix scores higher; ties go to labelling). Local rules: L1 = ch. 56 gap (1 - event F1 vs 1 - unit
+accuracy); L2 = commensurable event loss (annotated adventitious units lost at segmentation, i.e. no segmenter unit
+matches them one-to-one at IoU >= 0.5, vs lost at labelling, i.e. matched but mislabelled); L3 = error analysis by parts
+without re-running (wrong records attributed to an unreached adventitious unit, else to a mislabelled reached one); L4 =
+trend (larger relative fall of the L1 error in the step's previous doubling; falls back to L1 at the smallest fraction).
+DRG = pilot retraining (the action with the larger realized gain on DEV_g). ALab / ASeg = constants. Unif = the step
+with the smaller fraction (ties alternate by seed parity).
+Selection rules applied to the rehearsal (make_part10_rehearsal.py): R* = the local rule (L1-L4) with the highest mean
+realized gain; always-k* = the better constant; currency (accuracy or minus multiclass Brier) and confidence multiplier
+m in {0, 1, 1.5} maximise the rehearsal z of blame vs R* among pairs with >= 10 contested-and-confident cells; arena
+gate = >= 10 such cells AND state-level stakes >= 0.005 (mean over states of |mean over seeds and halves of G_seg -
+G_lab|); triage V* = the better of {flip probability, EVSI (the expected value of the re-listen under the model's own
+posterior)}, C* = the best of the three guides, P2 enters only if V* - C* has patient-bootstrap z >= 1.
+Frozen values: A1 SPRSound: currency brier, m 1.5, R* L4, always-k* ALab, gate PASS; A2 HF_Lung: currency brier, m 1.5, R* L2, always-k* ALab, gate PASS; triage V* evsi, C* abn, P2 gate FAIL (triage secondary).
+
+## Rehearsal results (VALIDATION halves; these set the frozen values)
+SPRSound (A1), seeds [7, 42, 99, 123, 314, 456, 789, 1234, 2024, 2718]:
+  acc: mean realized gain per rule blame +0.0132 L1 +0.0007 L2 +0.0010 L3 +0.0008 L4 +0.0029 DRG +0.0140 ALab +0.0149 ASeg +0.0004 Unif +0.0119; hindsight best +0.0237; R* L4; stakes (state-level) 0.0152
+     attainability seg 0.012 lab 0.783 (reading; labelling oracle not a ceiling)
+     blame vs L4, m 0.0: cells 158, T +0.0154, SE 0.0077, z +2.00
+     blame vs L4, m 1.0: cells 68, T +0.0264, SE 0.0134, z +1.97
+     blame vs L4, m 1.5: cells 45, T +0.0277, SE 0.0181, z +1.53
+     blame vs L1 (m 0): cells 119, T +0.0257, z +2.81
+     blame vs ALab (m 0): cells 173, T -0.0031, z -0.50
+     blame vs DRG (m 0): cells 138, T -0.0025, z -0.32
+  brier: mean realized gain per rule blame +0.0155 L1 +0.0025 L2 +0.0027 L3 +0.0019 L4 +0.0068 DRG +0.0231 ALab +0.0246 ASeg +0.0014 Unif +0.0177; hindsight best +0.0298; R* L4; stakes (state-level) 0.0232
+     attainability seg 0.038 lab 2.016 (reading; labelling oracle not a ceiling)
+     blame vs L4, m 0.0: cells 174, T +0.0161, SE 0.0102, z +1.58
+     blame vs L4, m 1.0: cells 58, T +0.0474, SE 0.0220, z +2.16
+     blame vs L4, m 1.5: cells 38, T +0.0646, SE 0.0266, z +2.43
+     blame vs L1 (m 0): cells 90, T +0.0465, z +3.23
+     blame vs ALab (m 0): cells 228, T -0.0127, z -2.12
+     blame vs DRG (m 0): cells 159, T -0.0152, z -2.61
+  frozen: currency brier, m 1.5, R* L4, always-k* ALab, rehearsal z 2.43, gate PASS
+HF_Lung (A2), seeds [42, 123, 456, 789, 1234]:
+  acc: mean realized gain per rule blame +0.0343 L1 +0.0212 L2 +0.0329 L3 +0.0109 L4 +0.0215 DRG +0.0299 ALab +0.0365 ASeg +0.0004 Unif +0.0124; hindsight best +0.0467; R* L2; stakes (state-level) 0.0407
+     attainability seg undefined lab 0.126 (reading; labelling oracle not a ceiling)
+     blame vs L2, m 0.0: cells 17, T +0.0133, SE 0.0186, z +0.71
+     blame vs L2, m 1.0: cells 13, T +0.0285, SE 0.0176, z +1.62
+     blame vs L2, m 1.5: cells 12, T +0.0253, SE 0.0210, z +1.20
+     blame vs L1 (m 0): cells 49, T +0.0426, z +1.70
+     blame vs ALab (m 0): cells 7, T -0.0498, z -1.32
+     blame vs DRG (m 0): cells 41, T +0.0170, z +0.64
+  brier: mean realized gain per rule blame +0.0207 L1 +0.0114 L2 +0.0175 L3 +0.0077 L4 +0.0139 DRG +0.0149 ALab +0.0207 ASeg +0.0004 Unif +0.0053; hindsight best +0.0291; R* L2; stakes (state-level) 0.0285
+     attainability seg undefined lab 0.103 (reading; labelling oracle not a ceiling)
+     blame vs L2, m 0.0: cells 16, T +0.0322, SE 0.0144, z +2.23
+     blame vs L2, m 1.0: cells 16, T +0.0322, SE 0.0144, z +2.24
+     blame vs L2, m 1.5: cells 16, T +0.0322, SE 0.0144, z +2.24
+     blame vs L1 (m 0): cells 46, T +0.0323, z +2.38
+     blame vs ALab (m 0): cells 0, T +nan, z +nan
+     blame vs DRG (m 0): cells 54, T +0.0173, z +1.21
+  frozen: currency brier, m 1.5, R* L2, always-k* ALab, rehearsal z 2.24, gate PASS
+Triage (SPRSound VALIDATION, 5 seeds, 211 records): accuracy none 0.832 voi 0.905 evsi 0.910 conf 0.888 abn 0.907 sal 0.867 rand 0.866 oracle 0.959
+  V* evsi; C* abn; V* - C* +0.0028 (z 0.31) -> P2 gated out (triage is secondary: S8, S9); V* - conf +0.0218 (z 2.00); V* - sal +0.0427 (z 3.00); V* - abn +0.0028 (z 0.31)
+
+## Primary hypothesis
+P1 (decision; one-sided 0.025, the only primary because the P2 gate failed). On contested-and-confident cells (blame !=
+R* and |phi_seg - phi_lab| > m x its 200-draw patient-bootstrap SE on DEV_g), T1 = equal-weight mean over entering
+arenas of [mean over cells of the mean per-record difference in realized gain (arena currency) between the action
+blame chooses and the action R* chooses], on OUT_g. Two-level bootstrap (10,000; seeds, then patients or clusters within
+arena; cells paired). If A2's frozen (seed, group) set is incomplete when scoring starts, A2 does not enter and T1 is A1
+alone (stated in the output). Pass: rejection AND guard g1 (accuracy-currency point estimate >= 0 in every entering arena)
+AND guard g2 (A1 point estimate on the intra-patient outcome records alone >= 0). Spend guard (wording only): "at equal
+cost" is claimed only if blame's mean annotation spend on the P1 cells does not exceed R*'s in that arena.
+
+## Secondary hypotheses (Holm over S1, S2, S3, S4, S7, S8, S9; one-sided 0.025; scored whatever P1 gives)
+S1 adaptivity: blame minus always-k* > 0 on cells where they differ (equal-weight over arenas).
+S2 no pilot needed: blame minus DRG > -0.01 (arena currency) on cells where they differ.
+S3 real-fix contrast, A1 (accuracy): mean over decision states and (seed, group) files of the realized gain of doubling
+   labelling annotation minus that of doubling segmentation annotation > 0.
+S4 the same on A2.
+S7 HF_Lung test replication of P1 (re-used test; full-FIT models, decisions on HF VAL): passes only if the
+   cluster-bootstrap p is significant after Holm AND the leave-one-cluster-out jackknife lower bound exceeds 0
+   (otherwise its p is set to 1 before Holm).
+S8 triage V* minus clip attention > 0;  S9 triage V* minus least-confident unit > 0 (A1 out-of-patient, five seeds;
+   one 2.0-s window per record, hop 0.5 s, inside the active span; simulated re-listen: predicted units in the window are
+   removed and the annotated events there are added with their annotated findings).
+
+## Readings (no thresholds; computed by the frozen scorer from saved outputs)
+Share of P1 cells on which blame chose labelling; always-labelling vs R* and Unif vs R* on the P1 cells; blame vs L1
+(accuracy) on cells where they differ; mean realized gain of every rule and of the hindsight-best action; per-seed P1
+signs; attainability (realized gain per doubling / first-order oracle jump, defined only above 0.005) and the share of
+states with a negative labelling oracle jump; agreement of blame's direction under the annotation-rule consumer;
+collapse counts; triage accuracy of every policy including the abnormal-probability guide (V* minus it), random, none
+and oracle; accuracy surfaces over the grid (figure).
+
+## Honest outcome statements, written in advance
+P1 pass: on the k contested-and-confident cells where executed blame (ceiling analysis) and the strongest local-error
+   rule disagreed, the step blame named received the larger out-of-patient gain from a real annotation upgrade. The
+   paper reports the share of those cells where blame said "labelling" and how a constant "annotate findings" rule did
+   on the same cells; if it did as well, the claim is that blame named the step that real upgrades rewarded while every
+   local-error rule named the other one, not that blame adapts per state.
+P1 fail: on out-of-patient data, ceiling analysis did not pick better real upgrades than the strongest local-error rule.
+S1 fail (expected; the rehearsal showed blame close to "always labelling"): a constant rule did at least as well as
+   blame; blame's advantage reflects avoiding the local rules' preference for segmentation, not per-state adaptation.
+S1 pass: blame also beat the best constant, i.e. it adapted across states.
+S2 pass: blame chose as well as pilot retraining without building either upgrade; fail: pilot retraining chose better.
+S3/S4 pass: doubling finding annotation raised out-of-patient record accuracy more than doubling segmentation annotation
+   (although segmentation has the larger local error); fail: it did not.
+S7: re-use of a test set read in Part 8; it can never rescue P1.
+S8/S9 pass: re-listening to the 2 seconds with the highest expected consequence corrected more record labels than
+   choosing by clip attention (S8) or by the least-confident unit (S9); in every case the paper also reports the
+   abnormal-probability guide, which tied V* on the rehearsal.
+No arena enters: P1 is not tested and the paper says so.
+
+## Statistical details
+T1 is a mean over cells of per-cell means. m = 0 still excludes cells with blame_diff exactly 0. The S2 margin is in
+the arena's currency. Blame vs L1 uses accuracy and 2,000 replicates. L2/L3 use one-to-one matching; the labelling
+oracle uses best-IoU (Part 8 gold_labels_on). The triage bootstrap resamples seeds and patients as T1.
+
+## Analysis plan
+After the freeze: build_spr_intra.py labels and feats (freeze-gated; sha256 of the three built files printed); then
+p10_runA.bat (run_alloc.py cf sprsound, then run_triage.py cf sprsound), p10_runB.bat (cf hflung) and p10_runC.bat
+(hftest). Every runner refuses unless this Part reads "# Part 10 (FROZEN YYYY-MM-DD HH:MM +-hhmm" with the code hash,
+constants sha256 and artifact fingerprint below, the seeds equal the frozen lists, and no STARTED marker exists; outputs
+are written atomically and stamped with the hash. Then score_part10.py decide (prints "Decisions sha256: ...", which is
+appended to this Part's log and committed), then score_part10.py score with that value (refused otherwise; every
+outcome file is checked before the one-read marker; a second read is refused). Nothing is re-run except a logged crash
+fix that runs only missing or unreadable (seed, group) files.
+Part-10 hash: e5c36b3b1ea3
+Constants sha256: bfdb7c115297dc8436846028e954dea7e531c7775393970bbf12fd6c1dc92140
+Artifact fingerprint: 76057d029609
+
+## Log
+2026-10-08 (local session): design workflow wf_f324bae3-abb; rehearsal runs; pre-freeze review wf_4afdfba8-0f4 and fixes.
+2026-10-08 11:04 -0400 (local session): Part 10 FROZEN; data build and runs launched after this commit.

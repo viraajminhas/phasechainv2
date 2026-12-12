@@ -1,0 +1,31 @@
+{
+ "part": "19",
+ "title": "the proposition at known reliability",
+ "hypotheses": [
+  {
+   "h": "V0",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "V1",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "V4",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "V2",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "V3",
+   "tested": false,
+   "ok": false
+  }
+ ]
+}

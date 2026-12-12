@@ -1,0 +1,8 @@
+@echo off
+cd /d C:\Projects\PhaseChainV3
+set PY=python
+%PY% -u run_clf.py sprsound audioset 42 123 456 789 1234 > dev_spr_clf.log 2>&1
+%PY% -u run_clf.py circor audioset 42 123 456 789 1234 > dev_circor_clf.log 2>&1
+%PY% -u run_ladder.py sprsound audioset 42 > dev_spr_ladder.log 2>&1
+%PY% -u run_ladder.py circor audioset 42 > dev_circor_ladder.log 2>&1
+echo DEV_BIG_DONE > dev_big.done

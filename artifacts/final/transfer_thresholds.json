@@ -1,0 +1,23 @@
+{
+ "hf": {
+  "kind": "non-inferiority",
+  "dev_target": "hfval",
+  "dev": 0.06554455445544555,
+  "dev_lo": -0.03992011087765659,
+  "dev_hi": 0.18579067679722247
+ },
+ "spr2022": {
+  "kind": "non-inferiority",
+  "dev_target": "sprval",
+  "dev": 0.028436018957345967,
+  "dev_lo": -0.009247647777059543,
+  "dev_hi": 0.07162825407844498
+ },
+ "spr2023": {
+  "kind": "non-inferiority",
+  "dev_target": "sprval",
+  "dev": 0.028436018957345967,
+  "dev_lo": -0.009247647777059543,
+  "dev_hi": 0.07162825407844498
+ }
+}

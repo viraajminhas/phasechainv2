@@ -1,0 +1,69 @@
+
+# Part 9 (FROZEN 2026-10-07 22:40 -0400): PhaseChain against a strong whole-recording classifier; cross-dataset transfer as readings
+
+Design and code: run_transfer.py (runner), make_transfer_tables.py (scoring), tests/test_transfer_scoring.py. PhaseChain
+is the Part-6 method unchanged (run_compose.py functions). No earlier file changes. Run once: transfer_test.bat.
+
+## Disclosures
+1. Designed after all Part 1-8 results, in response to an independent review panel (2026-10-07) whose agreed weakness was
+   the absence of a strong whole-recording classifier. Planned as a transfer study first; development showed every
+   method transfers poorly across the two datasets (validation balanced accuracy 0.27-0.38 against 0.25 chance), so
+   transfer is reported as readings and the confirmatory tests are the in-domain comparisons. Stated here before the read.
+2. The test targets were already read by other models in earlier parts: SPRSound 2022 inter-patient test (Parts 1-6),
+   SPRSound BioCAS 2023 (Part 7), HF_Lung test (Part 8). PhaseChain's own-dataset accuracy on each is therefore known
+   (Part 6 0.729, Part 7 0.672, Part 8 0.619; this runner reproduces those models deterministically). The clip classifier,
+   the transfer models and every contrast below have never been evaluated on any test target.
+3. Development used FIT and VALIDATION only (SPRSound VAL 251 recordings, 42 patients; HF_Lung VAL 1,010 recordings,
+   25 clusters), five seeds; the run was repeated once to add the own-dataset PhaseChain arm (no other change).
+4. The clip classifier was not tuned: one architecture (LayerNorm, linear 768->256, GELU, attention pooling over frames,
+   linear to 4 labels, dropout 0.2), AdamW lr 1e-3, weight decay 0.01, batch 32, plain cross-entropy (as the composer);
+   epochs by 5-fold CV inside each dataset's FIT (seed 42): HF_Lung 4, SPRSound 10 (transfer/clip_epochs.json).
+
+## Arms (five seeds 42, 123, 456, 789, 1234; same recordings, paired within seed)
+pc_own / clip_own / const_own: PhaseChain, the clip classifier and the majority label, trained on the TARGET's own FIT.
+pc / clip / sq / const (transfer readings): trained on the OTHER dataset (sq = that dataset's status-quo heads on the
+target's detector cycles).
+
+## Confirmatory hypotheses (record-label accuracy, PhaseChain minus clip, own-dataset arms; 2000-replicate bootstrap over
+## the target's patients, clusters on HF_Lung)
+Rule (pre-declared in make_transfer_tables.py): superiority (CI > 0) if the matching validation difference had CI > 0,
+otherwise non-inferiority (point >= -0.03 and lower 95% bound >= -0.08, the rule of E3, E5 and C5). Validation:
+HF_Lung +0.066 [-0.040, +0.186] (PhaseChain 0.619, clip 0.554; seeds +0.066 +0.086 +0.096 +0.119 -0.040);
+SPRSound +0.028 [-0.009, +0.072] (0.832 vs 0.804). Both intervals include zero, so all three tests are non-inferiority:
+B-HF   HF_Lung test: PhaseChain minus clip, point >= -0.03 and lower bound >= -0.08.
+B-SPR22 SPRSound 2022 inter-patient test: same rule.
+B-SPR23 SPRSound BioCAS 2023 test (record-labelled recordings): same rule.
+Multiplicity: three secondary tests, uncorrected; the Part-9 claim ("PhaseChain is not worse than a strong
+whole-recording classifier while also giving findings and step blame") needs all three.
+## Reported, not scored
+Macro recall of every arm and of the B contrasts; transfer accuracy and macro recall of pc, clip, sq and const in both
+directions (HF -> SPRSound targets, SPRSound -> HF target) and PhaseChain minus clip under transfer, with intervals.
+Validation transfer readings: HF -> SPRSound accuracy PhaseChain 0.363 vs clip 0.649 (macro 0.361 vs 0.382); SPRSound ->
+HF 0.421 vs 0.339 (macro 0.266 vs 0.317).
+
+## Honest outcome statements, written in advance
+1. All three pass: PhaseChain is not worse than a strong whole-recording classifier on either dataset, while also
+   delivering findings and executed step blame, which the classifier cannot.
+2. One or more fail: on that test target a strong whole-recording classifier beats PhaseChain on the record label; the
+   paper says so and confines PhaseChain's advantage to findings and step blame there.
+3. Transfer (readings): if PhaseChain transfers worse than the clip classifier in either direction, the paper states that
+   composition does not buy cross-population robustness.
+
+## Analysis plan
+transfer_test.bat: run_transfer.py with PV3_TEST=1 (refused unless this Part reads "# Part 9 (FROZEN YYYY-MM-DD HH:MM
++-hhmm" with the hash and artifact fingerprint below, exactly the five seeds, and no transfer/test output exists), then
+make_transfer_tables.py test (refused unless frozen with the hash). One read; nothing re-run except a logged crash fix.
+Part-9 hash: b64305029432
+Artifact fingerprint: 449171c20247
+
+Pre-freeze code review (independent agent, 2026-10-07; no critical issue, no leakage): fixes applied before the freeze:
+wider hash (incl. the launcher) and artifact fingerprint (features, ids and labels of every target dataset, the original
+repository's aggregator and heads, the development outputs, head finals, clip epochs, thresholds); an assertion that the
+record-label ids mean the same in both datasets (checked on SPRSound FIT); config equality asserts; FIT/VAL identity check
+for HF_Lung; a STARTED marker and a crash fix that re-runs only missing seeds; outputs saved before anything is printed and
+stamped with the hash; the scorer checks the hash, the target set, and reports how often PhaseChain's own-dataset test
+predictions reproduce those of Parts 6-8 (any mismatch is a deviation, reported).
+
+## Log
+2026-10-07 (local session): Part 9 drafted after the repeated validation run.
+2026-10-07 22:40 -0400 (local session): Part 9 FROZEN; transfer_test.bat launched after this commit.

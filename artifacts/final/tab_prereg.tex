@@ -1,0 +1,32 @@
+\begin{tabular}{@{}p{0.04\columnwidth}p{0.55\columnwidth}p{0.33\columnwidth}c@{}}
+\toprule
+& hypothesis (frozen before test) & observed & \\
+\midrule
+H1 & seg.: audio beyond geometry $\ge+0.10$, CI$>0$, all data & +0.14, +0.18, +0.23 & \checkmark \\
+H2 & placebo$-Z$ never significantly $>0$ & no violation & \checkmark \\
+H3 & seg.: $ZW>$placebo (CI$>0$), placebo$\not>$geom, all data & +0.22 / -0.08, +0.21 / -0.03, +0.24 / -0.01 & \checkmark \\
+H4 & finding: $ZW-Z<+0.05$, all data & -0.039, +0.021, -0.009 & \checkmark \\
+H5 & diag.: sites gain on SPRSound and CirCor (CIs$>0$) & -0.022/-0.012, +0.081/+0.090 & $\times$ \\
+H6 & CirCor diag.: sites$-$conf$>0$, CI$>0$ & +0.075 [+0.03, +0.13] & \checkmark \\
+H7 & finding conf$-$floor: $>0$ CirCor, $<0$ SPRSound, $\approx0$ ICBHI & CirCor +0.05, SPRSound -0.29, ICBHI -0.01 [-0.14, +0.10] & $\times$ \\
+H8 & substitution cost / changed: small ICBHI, CirCor; large SPRSound & ICBHI +0.001 / 1.6\%, SPRSound +0.150 / 30.2\%, CirCor +0.022 / 6.2\% & \checkmark \\
+H9 & unreached cycles $>30\%$, delivered findings fall $>0.20$, all data & 46\% / 0.20, 69\% / 0.54, 55\% / 0.51 & \checkmark \\
+H10 & unweighted SPRSound head: conf$-$floor$>0$ (CI$>0$), repair gone & conf$-$floor +0.01 / +0.06; $Z-$conf -0.026 & $\times$ \\
+\midrule
+M1 & no harm: diagnosis method$-$detector $\ge-0.02$ (lower $\ge-0.05$), all data & +0.005, +0.027, +0.015 & \checkmark \\
+M3 & findings F1: SC search$-$detector $\ge+0.05$, CI$>0$, all data & +0.099, +0.043, +0.202 & $\times$ \\
+M4 & findings F1: SC$-$geometry twin $>0$, CI$>0$, all data & +0.093, +0.083, +0.146 & \checkmark \\
+M5 & findings F1: SC$-ZW$ $\ge t$ on ICBHI, SPRSound, CirCor (t set on validation: 0.02, 0.01, 0.01) & +0.018, +0.077, +0.019 & $\times$ \\
+\midrule
+E1 & SPRSound diag.: search-trained$-$status-quo heads $\ge+0.05$, CI$>0$, 5/5 seeds, macro recall $\ge-0.02$ & +0.056 [+0.012, +0.101], seeds 4/5 $>0$, macro +0.029 [-0.034, +0.085] & $\times$ \\
+E2 & SPRSound diag. averaged over the 30 search candidates: search-trained$-$detector-trained heads $\ge+0.03$, CI$>0$, 5/5 seeds; detector cycles $\ge-0.03$ & +0.031 [+0.008, +0.055], seeds 4/5; detector -0.036 & $\times$ \\
+E3 & oracle cycles: search-trained$-$status-quo $\ge-0.03$ (lower $\ge-0.08$), diag. and findings F1, all data & +0.008/-0.008, -0.012/+0.013, -0.034/-0.043 & $\times$ \\
+E5 & search-trained heads: unguarded SC$-$detector diag. $\ge-0.03$ (lower $\ge-0.08$), all data & -0.001, +0.005, +0.004 & \checkmark \\
+E2b & SPRSound diag.: search-trained$-$detector-trained heads (reading) & -0.036 [-0.059, -0.014]: plain jackknifing beats the candidate family & -- \\
+E2c & SPRSound diag., detector cycles: search-trained$-$matched-jitter heads (reading) & -0.030 [-0.059, +0.002]: on the detector cycles matched boundary noise suffices; invariance over the search space needs the candidate family & -- \\
+E2d & SPRSound diag. over the 30 search candidates: search-trained$-$matched-jitter heads (reading) & -0.024 [-0.055, +0.012]: matched boundary noise gives the same invariance over the search space & -- \\
+E4 & SPRSound oracle$-$detector diag. gap, status-quo minus search-trained heads (reported) & +0.067 [+0.037, +0.100]; residual gap +0.084 & -- \\
+E6 & findings F1, guarded repair: search-trained$-$status-quo heads, SPRSound and CirCor (reported) & +0.015 [+0.008, +0.023], -0.020 [-0.026, -0.013] & -- \\
+E7 & SPRSound diag.: search-trained heads$-$fixed grid (reading) & +0.004 [-0.026, +0.034]: the diagnosis does not need cycles & -- \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,56 @@
+N1 (margin 0.00): +0.0035 [-0.0171, +0.0281] p 0.3809  per direction mit2sv +0.009 sv2mit +0.026 mit2inc -0.029 sv2inc +0.002 inc2mit +0.028 inc2sv -0.014
+N2 (margin 0.00): -0.0054 [-0.0103, -0.0007] p 0.9905  per direction mit2sv -0.002 sv2mit -0.004 mit2inc -0.005 sv2inc -0.003 inc2mit -0.010 inc2sv -0.009
+N3 (margin 0.01): +0.0222 [+0.0098, +0.0455] p 0.0002  per direction mit2sv +0.018 sv2mit +0.049 mit2inc +0.009 sv2inc +0.012 inc2mit +0.040 inc2sv +0.005
+==== threshold 0.25
+  NB matched  +0.5288 [+0.4432, +0.6157]  mit2sv +0.530 sv2mit +0.390 mit2inc +0.690 sv2inc +0.676 inc2mit +0.374 inc2sv +0.513
+  NB sq       +0.5203 [+0.4306, +0.6111]  mit2sv +0.533 sv2mit +0.360 mit2inc +0.693 sv2inc +0.679 inc2mit +0.345 inc2sv +0.512
+  NB sqr      +0.5342 [+0.4490, +0.6216]  mit2sv +0.532 sv2mit +0.394 mit2inc +0.695 sv2inc +0.679 inc2mit +0.383 inc2sv +0.522
+  NB matr     +0.5334 [+0.4484, +0.6208]  mit2sv +0.535 sv2mit +0.396 mit2inc +0.682 sv2inc +0.679 inc2mit +0.383 inc2sv +0.525
+  NB safe     +0.5326 [+0.4473, +0.6197]  mit2sv +0.530 sv2mit +0.391 mit2inc +0.695 sv2inc +0.679 inc2mit +0.382 inc2sv +0.517
+  NB all      +0.4551 [+0.3554, +0.5609]  mit2sv +0.458 sv2mit +0.242 mit2inc +0.665 sv2inc +0.665 inc2mit +0.242 inc2sv +0.458
+  NB e2e      +0.5120 [+0.4343, +0.5918]  mit2sv +0.532 sv2mit +0.338 mit2inc +0.666 sv2inc +0.666 inc2mit +0.338 inc2sv +0.532
+  NB own      +0.5855 [+0.5105, +0.6643]  mit2sv +0.594 sv2mit +0.432 mit2inc +0.740 sv2inc +0.723 inc2mit +0.432 inc2sv +0.594
+  NB perf     +0.5880 [+0.5137, +0.6664]  mit2sv +0.594 sv2mit +0.432 mit2inc +0.746 sv2inc +0.731 inc2mit +0.432 inc2sv +0.594
+  recal_gain           +0.0140 [+0.0064, +0.0222]  mit2sv -0.001 sv2mit +0.034 mit2inc +0.002 sv2inc -0.000 inc2mit +0.039 inc2sv +0.010
+  matched_minus_sq     +0.0086 [+0.0024, +0.0152]  mit2sv -0.003 sv2mit +0.030 mit2inc -0.003 sv2inc -0.003 inc2mit +0.029 inc2sv +0.000
+  matr_minus_sqr       -0.0008 [-0.0040, +0.0020]  mit2sv +0.003 sv2mit +0.002 mit2inc -0.013 sv2inc +0.000 inc2mit -0.001 inc2sv +0.003
+  e2e_minus_matched    -0.0168 [-0.0414, +0.0071]  mit2sv +0.002 sv2mit -0.053 mit2inc -0.024 sv2inc -0.010 inc2mit -0.036 inc2sv +0.019
+  credit_textbook      +0.0567 [+0.0429, +0.0716]  mit2sv +0.063 sv2mit +0.041 mit2inc +0.050 sv2inc +0.047 inc2mit +0.058 inc2sv +0.081
+  credit_matched       +0.0592 [+0.0449, +0.0747]  mit2sv +0.063 sv2mit +0.041 mit2inc +0.056 sv2inc +0.056 inc2mit +0.058 inc2sv +0.081
+  credit_annotrained   +0.0677 [+0.0510, +0.0859]  mit2sv +0.061 sv2mit +0.072 mit2inc +0.053 sv2inc +0.053 inc2mit +0.087 inc2sv +0.081
+==== threshold 0.5
+  NB matched  +0.4517 [+0.3545, +0.5479]  mit2sv +0.474 sv2mit +0.327 mit2inc +0.596 sv2inc +0.589 inc2mit +0.310 inc2sv +0.415
+  NB sq       +0.4152 [+0.3005, +0.5269]  mit2sv +0.454 sv2mit +0.263 mit2inc +0.611 sv2inc +0.575 inc2mit +0.207 inc2sv +0.382
+  NB sqr      +0.4482 [+0.3473, +0.5474]  mit2sv +0.465 sv2mit +0.301 mit2inc +0.625 sv2inc +0.587 inc2mit +0.283 inc2sv +0.429
+  NB matr     +0.4321 [+0.3330, +0.5272]  mit2sv +0.473 sv2mit +0.244 mit2inc +0.598 sv2inc +0.585 inc2mit +0.271 inc2sv +0.422
+  NB safe     +0.4604 [+0.3596, +0.5602]  mit2sv +0.473 sv2mit +0.340 mit2inc +0.623 sv2inc +0.589 inc2mit +0.313 inc2sv +0.424
+  NB all      +0.1827 [+0.0330, +0.3413]  mit2sv +0.187 sv2mit -0.137 mit2inc +0.498 sv2inc +0.498 inc2mit -0.137 inc2sv +0.187
+  NB e2e      +0.4671 [+0.3754, +0.5593]  mit2sv +0.500 sv2mit +0.267 mit2inc +0.634 sv2inc +0.634 inc2mit +0.267 inc2sv +0.500
+  NB own      +0.5634 [+0.4910, +0.6385]  mit2sv +0.594 sv2mit +0.352 mit2inc +0.724 sv2inc +0.688 inc2mit +0.429 inc2sv +0.594
+  NB perf     +0.5880 [+0.5137, +0.6664]  mit2sv +0.594 sv2mit +0.432 mit2inc +0.746 sv2inc +0.731 inc2mit +0.432 inc2sv +0.594
+  recal_gain           +0.0330 [+0.0036, +0.0580]  mit2sv +0.011 sv2mit +0.038 mit2inc +0.014 sv2inc +0.012 inc2mit +0.076 inc2sv +0.047
+  matched_minus_sq     +0.0365 [+0.0104, +0.0636]  mit2sv +0.020 sv2mit +0.064 mit2inc -0.015 sv2inc +0.014 inc2mit +0.104 inc2sv +0.033
+  matr_minus_sqr       -0.0161 [-0.0424, +0.0019]  mit2sv +0.008 sv2mit -0.058 mit2inc -0.027 sv2inc -0.001 inc2mit -0.012 inc2sv -0.007
+  e2e_minus_matched    +0.0153 [-0.0313, +0.0616]  mit2sv +0.026 sv2mit -0.060 mit2inc +0.038 sv2inc +0.045 inc2mit -0.043 inc2sv +0.085
+  credit_textbook      +0.1117 [+0.0762, +0.1495]  mit2sv +0.120 sv2mit +0.026 mit2inc +0.129 sv2inc +0.099 inc2mit +0.118 inc2sv +0.179
+  credit_matched       +0.1363 [+0.1024, +0.1734]  mit2sv +0.120 sv2mit +0.105 mit2inc +0.150 sv2inc +0.142 inc2mit +0.121 inc2sv +0.179
+  credit_annotrained   +0.1728 [+0.1263, +0.2243]  mit2sv +0.139 sv2mit +0.169 mit2inc +0.135 sv2inc +0.157 inc2mit +0.225 inc2sv +0.212
+==== threshold 0.75
+  NB matched  +0.2373 [+0.1487, +0.3221]  mit2sv +0.344 sv2mit +0.123 mit2inc +0.437 sv2inc +0.298 inc2mit +0.027 inc2sv +0.195
+  NB sq       +0.1368 [-0.0632, +0.3222]  mit2sv +0.247 sv2mit +0.011 mit2inc +0.392 sv2inc +0.292 inc2mit -0.148 inc2sv +0.027
+  NB sqr      +0.1958 [+0.0464, +0.3322]  mit2sv +0.243 sv2mit +0.012 mit2inc +0.451 sv2inc +0.349 inc2mit -0.008 inc2sv +0.128
+  NB matr     +0.1937 [+0.0446, +0.3284]  mit2sv +0.288 sv2mit +0.045 mit2inc +0.400 sv2inc +0.342 inc2mit -0.023 inc2sv +0.111
+  NB safe     +0.2136 [+0.0822, +0.3346]  mit2sv +0.323 sv2mit +0.041 mit2inc +0.446 sv2inc +0.316 inc2mit +0.020 inc2sv +0.136
+  NB all      -0.6346 [-0.9339, -0.3174]  mit2sv -0.626 sv2mit -1.273 mit2inc -0.005 sv2inc -0.005 inc2mit -1.273 inc2sv -0.626
+  NB e2e      +0.3324 [+0.1798, +0.4672]  mit2sv +0.404 sv2mit +0.055 mit2inc +0.539 sv2inc +0.539 inc2mit +0.055 inc2sv +0.404
+  NB own      +0.3396 [+0.2813, +0.4009]  mit2sv +0.432 sv2mit +0.089 mit2inc +0.667 sv2inc +0.328 inc2mit +0.109 inc2sv +0.412
+  NB perf     +0.5880 [+0.5137, +0.6664]  mit2sv +0.594 sv2mit +0.432 mit2inc +0.746 sv2inc +0.731 inc2mit +0.432 inc2sv +0.594
+  recal_gain           +0.0591 [-0.0234, +0.1407]  mit2sv -0.003 sv2mit +0.001 mit2inc +0.058 sv2inc +0.057 inc2mit +0.140 inc2sv +0.101
+  matched_minus_sq     +0.1005 [-0.0302, +0.2437]  mit2sv +0.097 sv2mit +0.112 mit2inc +0.044 sv2inc +0.006 inc2mit +0.175 inc2sv +0.168
+  matr_minus_sqr       -0.0021 [-0.0286, +0.0239]  mit2sv +0.044 sv2mit +0.034 mit2inc -0.051 sv2inc -0.007 inc2mit -0.015 inc2sv -0.017
+  e2e_minus_matched    +0.0951 [-0.0379, +0.2121]  mit2sv +0.059 sv2mit -0.069 mit2inc +0.102 sv2inc +0.241 inc2mit +0.028 inc2sv +0.209
+  credit_textbook      +0.1023 [+0.0455, +0.1634]  mit2sv +0.088 sv2mit -0.034 mit2inc +0.230 sv2inc +0.030 inc2mit +0.082 inc2sv +0.217
+  credit_matched       +0.3507 [+0.2841, +0.4197]  mit2sv +0.249 sv2mit +0.308 mit2inc +0.310 sv2inc +0.434 inc2mit +0.405 inc2sv +0.399
+  credit_annotrained   +0.4512 [+0.3208, +0.5963]  mit2sv +0.347 sv2mit +0.421 mit2inc +0.354 sv2inc +0.440 inc2mit +0.580 inc2sv +0.567
+counts {"mit2sv": {"n_patients": 18, "prevalence": 0.5935185185185186, "safe_fires": 0.6, "n_rows_per_file": 1080}, "sv2mit": {"n_patients": 10, "prevalence": 0.43166666666666664, "safe_fires": 0.32, "n_rows_per_file": 600}, "mit2inc": {"n_patients": 11, "prevalence": 0.7488505747126437, "safe_fires": 0.1, "n_rows_per_file": 1740}, "sv2inc": {"n_patients": 11, "prevalence": 0.7488505747126437, "safe_fires": 0.34, "n_rows_per_file": 1740}, "inc2mit": {"n_patients": 10, "prevalence": 0.43166666666666664, "safe_fires": 0.32, "n_rows_per_file": 600}, "inc2sv": {"n_patients": 18, "prevalence": 0.5935185185185186, "safe_fires": 0.34, "n_rows_per_file": 1080}}
+wrote artifacts/part23/part23_constants_draft.json hash 987afbd3de36

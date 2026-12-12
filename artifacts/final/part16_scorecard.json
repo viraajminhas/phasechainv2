@@ -1,0 +1,16 @@
+{
+ "part": "16",
+ "title": "end-to-end baseline",
+ "hypotheses": [
+  {
+   "h": "W3",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "W2",
+   "tested": true,
+   "ok": true
+  }
+ ]
+}

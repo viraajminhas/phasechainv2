@@ -1,0 +1,36 @@
+{
+ "part": "20",
+ "title": "a third ECG population (INCART)",
+ "hypotheses": [
+  {
+   "h": "QH",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "QL",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "S1",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "E1",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "E2",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "E4",
+   "tested": false,
+   "ok": false
+  }
+ ]
+}

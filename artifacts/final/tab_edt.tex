@@ -1,0 +1,18 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+heads, cycles & \multicolumn{2}{c}{ICBHI} & \multicolumn{2}{c}{SPRSound} & \multicolumn{2}{c}{CirCor} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & findings F1 & diag. acc. & findings F1 & diag. acc. & findings F1 & diag. acc. \\
+\midrule
+constant (input-blind floor) & -- & 0.916 & -- & 0.695 & -- & 0.779 \\
+status-quo heads, detector cycles & 0.275 & 0.929 & 0.231 & 0.588 & 0.253 & 0.845 \\
+status-quo heads, guarded repair & 0.374 & 0.934 & 0.274 & 0.616 & 0.455 & 0.860 \\
+detector-trained heads, detector cycles & 0.286 & 0.841 & 0.258 & 0.680 & 0.250 & 0.865 \\
+matched-jitter heads, detector cycles & 0.288 & 0.893 & 0.244 & 0.674 & 0.253 & 0.869 \\
+fixed-grid head (no cycles) & 0.282 & 0.914 & 0.017 & 0.640 & 0.005 & 0.867 \\
+search-trained heads, detector cycles & 0.277 & 0.941 & 0.242 & 0.644 & 0.242 & 0.832 \\
+search-trained heads, guarded repair & 0.369 & 0.942 & 0.289 & 0.679 & 0.436 & 0.839 \\
+status-quo heads, oracle cycles & 0.498 & 0.930 & 0.808 & 0.740 & 0.865 & 0.866 \\
+search-trained heads, oracle cycles & 0.490 & 0.938 & 0.821 & 0.729 & 0.822 & 0.832 \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,44 @@
+{
+ "icbhi/C1": {
+  "qualifies": true,
+  "t": 0.08,
+  "dev_point": 0.17874499510611055,
+  "dev_lo": 0.12146976192070842
+ },
+ "icbhi/C2": {
+  "qualifies": false,
+  "t": null,
+  "dev_point": 0.0337080283139923,
+  "dev_lo": -0.05739855675017622
+ },
+ "sprsound/C1": {
+  "qualifies": true,
+  "t": 0.1,
+  "dev_point": 0.3839719249597658,
+  "dev_lo": 0.3227473127414417
+ },
+ "sprsound/C2": {
+  "qualifies": true,
+  "t": 0.05,
+  "dev_point": 0.3047131182175677,
+  "dev_lo": 0.25404612413869715
+ },
+ "sprsound/C3": {
+  "qualifies": true,
+  "t": 0.05,
+  "dev_point": 0.10616113744075828,
+  "dev_lo": 0.05649464477634067
+ },
+ "circor/C1": {
+  "qualifies": true,
+  "t": 0.1,
+  "dev_point": 0.31275588403947935,
+  "dev_lo": 0.26613535929660453
+ },
+ "circor/C2": {
+  "qualifies": true,
+  "t": 0.05,
+  "dev_point": 0.12373770800647589,
+  "dev_lo": 0.09124272072618071
+ }
+}

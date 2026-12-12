@@ -1,0 +1,129 @@
+
+# Part 6 (FROZEN 2026-10-07 09:06 -0400): the composed cascade
+
+Design and code: pv3/lseg.py (joint frame tagger, `joint=True`), run_compose.py (runner),
+make_compose_tables.py (scoring), probe_diag_from_find.py (composability probe). No Part 1-5 code
+changes. Scored mechanically by make_compose_tables.py (prereg_compose_rows.tex). Run once: compose_test.bat.
+
+## Disclosures
+1. Every Part 1-5 test result is known (paper_v5). Part 6 is motivated by them (test-informed motivation):
+   findings F1 under every executed method stayed far below annotated cycles (SPRSound test: status-quo
+   heads on detector cycles 0.231, guarded SC repair 0.274, annotated cycles 0.808), and on SPRSound no
+   head executed on the detector's cycles reached the majority-class floor (test: constant 0.695;
+   status quo 0.588, detector-trained 0.680, jitter-trained 0.674, search-trained 0.644, grid 0.640).
+2. No Part-6 code path (frame tagger, decoder, composition) has been executed on any test split.
+3. Development used FIT and VALIDATION only: dev_lseg.py (seed 42; learned segmentation with the sq/edt
+   heads), dev_cotrain.py (seed 42; heads trained on the learned step's cross-fitted cycles: no gain beyond
+   the learned step, SPRSound findings F1 +0.019, diagnosis 0.777 vs search-trained heads on detector cycles
+   0.834; dropped), dev_joint.py (seed 42; the joint tagger labels its own units as well as the heads do),
+   dev_compose.py (seeds 42, 123; consumers: logistic regression 0.851, tree 0.818, annotation rule 0.822 on
+   SPRSound; the logistic regression was chosen), and run_compose.py on VALIDATION for five seeds (three
+   times: see 5 and the review below). The tagger hyperparameters (pv3/lseg.py LS) are the first values written; no override was ever
+   passed and the decoding thresholds are untuned.
+   An independent code review before the freeze (no leakage found) led to four changes, after which the
+   five-seed validation run was repeated and the thresholds recomputed (unchanged): decoded unit times carry a
+   1e-3-frame offset so that pooling uses exactly the decoded frames (float rounding had shifted 19 of 300
+   boundaries by one frame); decoded units are capped at the heads' cycle cap (60 on CirCor); cuDNN is set
+   deterministic; the scoring hash covers every method and scoring file and is checked before the test split
+   is read, and a second test run is refused.
+4. The composability probe (probe_diag_from_find.py) read FIT and VALIDATION annotations: accuracy of the
+   annotated finding-set -> diagnosis map, FIT / VALIDATION: SPRSound 1.000 / 0.981, CirCor 1.000 / 0.998,
+   ICBHI 0.803 / 0.903 (equal to the majority on both).
+5. Gate 2 (below) was added after the first five-seed validation run, on a label-provenance finding and not
+   on a result: CirCor has no time-stamped murmur annotations, and its per-cycle finding is the patient's
+   murmur timing repeated on every annotated segment (phasechain data/circor.py), so a diagnosis composed
+   from CirCor findings is circular. CirCor's composed diagnosis was favourable on validation (0.840 vs
+   status quo 0.793, search-trained 0.787, constant 0.711); gate 2 removes it from scoring and it is
+   reported as exploratory only.
+6. A prior-art check (2026-10-07; verified references) found: composing a recording label from detected
+   units is done on CirCor by McDonald et al. (CinC 2022), the SPRSound record labels follow the presence
+   of continuous/discontinuous adventitious sounds by definition, and training the label predictor on
+   cross-fitted predicted concepts is the sequential concept-bottleneck mode (Koh et al., ICML 2020) with
+   stacking (Wolpert 1992). The novelty claimed is the executed, pre-registered per-step measurement, not
+   the rule or the training mode.
+
+## Method (fixed before the five-seed validation run)
+Joint frame tagger (pv3/lseg.py, LS): LayerNorm, dropout 0.1, Linear 768->128, GELU, 2-layer BiGRU (128 per
+direction, dropout 0.2), per frame three outputs: inside a unit and unit start (sigmoid, BCE with positive
+weights clamped to [0.2, 20] and [1, 50]; start targets with +-1 frame tolerance) and the finding class
+(softmax, cross-entropy on frames inside annotated units with a valid label; where units overlap the later
+one labels the frame). AdamW lr 1e-3, weight decay 0.01, OneCycle, 40 epochs, batch 32, training seed =
+classifier seed; trained on FIT only (dev and test alike, like the Part-4 heads).
+Decoding: runs of inside probability > 0.5, split at local maxima of start probability > 0.5 at least two
+frames apart; units shorter than 0.15 s dropped; at most min(max_seg, max_gt) units (16 ICBHI/SPRSound, 60 CirCor).
+Findings: each unit's finding = argmax of its mean frame log-probability; every unit is a reported finding
+(precision-aware findings F1 of Part 3 amendment A3, R.delivered_prf, IoU >= 0.5).
+Composability gates (FIT annotations only; computed by run_compose.py): gate 1, the annotated finding-set
+-> diagnosis map beats the FIT majority by >= 0.10 in FIT accuracy; gate 2, at least 5% of FIT recordings
+with >= 2 labelled units carry more than one finding class. Validation values: SPRSound 1.000 vs 0.738,
+mixed 0.179 (composed, scored); CirCor 1.000 vs 0.759, mixed 0.000 (composed, exploratory); ICBHI 0.803 vs
+0.803 (findings only).
+Composed diagnosis: per recording, presence of each finding class = the maximum over its units of the unit's
+class probability (0 without units); multinomial logistic regression (C = 1, lbfgs, max_iter 5000) fitted on
+FIT presence from five patient-fold cross-fitted taggers (clf.patient_folds(seed), tagger seeds seed*10+k).
+Comparators (same recordings, same seed): status-quo (sq) and search-trained (edt) Part-4 finals executed on
+the detector's and on annotated cycles; the majority constant (FIT + VAL majority in test mode, as Parts
+3-4); the Part-3 guarded SC repair's findings F1 under sq heads (Part-3 test files, five seeds).
+Executed blame (reading): the composed diagnosis re-run with annotated units carrying the tagger's own labels
+(segmentation fixed) and with the annotated presence (segmentation and labelling fixed); each composed error
+is blamed on segmentation if the first fixes it, else on labelling if the second fixes it, else on the rule.
+
+## Confirmatory hypotheses (test splits; five seeds 42, 123, 456, 789, 1234; paired within seed; 2000-replicate patient-cluster bootstrap; "CI > 0" = the whole 95% interval above 0)
+Thresholds by the Part-3 rule from the five-seed validation run (paper_out/compose_thresholds.json): a
+hypothesis qualifies if its validation difference is positive with CI > 0, and its threshold is
+min(margin, 0.5 x the validation point floored to 0.01); otherwise it is reported only.
+C1 (co-primary). Every dataset, findings F1, composed cascade minus sq heads on the detector's cycles:
+point >= t (ICBHI 0.08, SPRSound 0.10, CirCor 0.10), CI > 0, and all five seed-paired differences > 0.
+Validation: +0.179 [+0.121, +0.279], +0.384 [+0.323, +0.447], +0.313 [+0.266, +0.359]; 5/5 seeds each.
+C2 (secondary). Findings F1, composed minus the Part-3 guarded SC repair (sq heads): point >= t, CI > 0
+(SPRSound t 0.05, CirCor t 0.05; ICBHI reported only: validation +0.034 [-0.057, +0.122] over four seeds does
+not qualify). Validation SPRSound +0.305 [+0.254, +0.354] (five seeds), CirCor +0.124 [+0.091, +0.157] (seed 42
+only: the other validation SC files do not exist for CirCor).
+C3 (co-primary). SPRSound diagnosis accuracy, composed minus sq heads on the detector's cycles: point >= 0.05,
+CI > 0, all five seed-paired differences > 0; guard: diagnosis macro recall, composed minus sq, >= -0.02
+(point; its CI is reported). Validation +0.106 [+0.056, +0.153], 5/5 seeds; guard +0.088.
+C4 (secondary). SPRSound diagnosis accuracy, composed minus the majority constant: CI > 0.
+Validation +0.117 [+0.024, +0.221].
+C5 (secondary). SPRSound diagnosis accuracy, composed minus edt heads on the detector's cycles: point >= -0.03
+and lower 95% bound >= -0.08 (the non-inferiority rule of E3 and E5). Validation +0.010 [-0.038, +0.055].
+
+## Reported, not scored
+C6. SPRSound, composed (consumer fitted on cross-fitted predicted presence) minus the annotation rule (a tree
+fitted on annotated FIT presence) applied to predicted presence (validation +0.027 [+0.004, +0.053]).
+C7. Executed blame shares of composed SPRSound errors (validation: 177 errors over five seeds; segmentation
+0.50, labelling 0.44, rule 0.06). The consumer was fitted on soft presence, so the last substitution feeds it
+binary presence it never saw; the same shares with the annotation rule in that substitution are also reported
+(validation: labelling 0.49, rule 0.01). Also: share of the detector-to-annotated findings gap closed; the tagger's
+labels on annotated units; macro recall of every displayed arm; CirCor composed diagnosis (exploratory,
+circular labels); per-seed values.
+Multiplicity: C1 (all three datasets) and C3 are co-primary as an intersection: the Part-6 method claim
+needs all four to pass, so no alpha adjustment is made; C2, C4 and C5 are secondary and uncorrected.
+
+## Predicted outcomes (test, five seeds; central guesses, not scored)
+Findings F1, composed: ICBHI 0.38-0.46, SPRSound 0.50-0.65, CirCor 0.50-0.57 (sq on detector cycles: 0.275,
+0.231, 0.253). SPRSound composed diagnosis 0.64-0.80: every head lost 0.10 to 0.24 from validation to test,
+and the composed cascade may lose as much.
+
+## Honest outcome statements, written in advance
+1. C1 and C3 pass and C4 passes: composing the diagnosis from detected findings serves both consumers and
+   clears the majority-class floor that no Part-4 head cleared on the detector's cycles.
+2. C1 and C3 pass, C4 misses: the composed cascade improves on the status quo for both consumers but does not
+   show usefulness against the floor on the SPRSound test split; the floor caveat stays in the paper.
+3. C1 passes, C3 misses: the learned step serves the findings, but the composed diagnosis does not carry
+   to the SPRSound test split; the method claim is confined to the findings.
+4. C1 misses on any dataset: the validation gain of the learned step does not transfer there; reported as such.
+
+## Analysis plan
+compose_test.bat runs run_compose.py with PV3_TEST=1 for ICBHI, SPRSound and CirCor (five seeds each), then
+make_compose_tables.py paper_out test. run_compose.py refuses unless this Part reads
+"# Part 6 (FROZEN YYYY-MM-DD HH:MM +-hhmm", compose_thresholds.json exists and predates the freeze, and no
+test/compose file predates it; make_compose_tables.py test refuses unless the scoring hash below appears in
+this text, the thresholds exist, five seeds are present and the Part-3 SC files exist for all five seeds.
+The test splits are read once; nothing is re-run except a logged crash fix.
+Scoring hash: c89fa8930886 (run_compose.py, make_compose_tables.py, pv3/lseg.py, pv3/repair.py, pv3/data.py,
+pv3/metrics.py, pv3/clf.py, pv3/edt.py; line endings normalised).
+
+## Log
+2026-10-07 (local session): Part 6 drafted after the five-seed validation run.
+2026-10-07 09:06 -0400 (local session): Part 6 FROZEN after the code review and the repeated five-seed validation run
+(thresholds file written 09:05:35 -0400 on the GPU machine); compose_test.bat launched after this commit.

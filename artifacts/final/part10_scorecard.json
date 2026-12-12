@@ -1,0 +1,36 @@
+{
+ "hypotheses": [
+  {
+   "h": "P1",
+   "ok": true
+  },
+  {
+   "h": "S1",
+   "ok": false
+  },
+  {
+   "h": "S2",
+   "ok": false
+  },
+  {
+   "h": "S3",
+   "ok": true
+  },
+  {
+   "h": "S4",
+   "ok": true
+  },
+  {
+   "h": "S7",
+   "ok": false
+  },
+  {
+   "h": "S8",
+   "ok": true
+  },
+  {
+   "h": "S9",
+   "ok": true
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "part": "18",
+ "title": "matching one link up (ECG)",
+ "hypotheses": [
+  {
+   "h": "M3",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "M2",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "M1",
+   "tested": false,
+   "ok": false
+  },
+  {
+   "h": "M4",
+   "tested": false,
+   "ok": false
+  }
+ ]
+}

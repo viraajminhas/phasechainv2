@@ -1,0 +1,211 @@
+# Part 11 (FROZEN 2026-10-08 23:13 -0400): Ceiling analysis with a learnable segmenter. Does the credit it gives segmentation depend on how the consumer was trained, and does a segmentation learning curve attain it?
+
+Code (all in the frozen hash below; the list is part11_gate.HASHED): run_misled.py (runner: rehearsal and cf modes),
+score_part11.py (scorer with one-read marker, manifest and fixed-sequence tests), make_part11_tables.py (paper macros),
+make_part11_rehearsal.py (rehearsal -> constants), freeze_part11.py, part11_gate.py (hash, artifact fingerprint, freeze
+gate), p11_run.bat; shared helpers from Part 10 (run_alloc.py: load, outer_splits, patient_folds, nested_subsets,
+crossfit_models, match_units, save_atomic, start_marker, check_fit_identity; with its imports part10_gate.py,
+part10_common.py, hf_common.py; unchanged since the Part 10 freeze, Part-10 hash e5c36b3b1ea3); pv3/__init__.py, data.py,
+lseg.py, clf.py, edt.py, repair.py, verifier.py, method.py, outputs.py. The artifact fingerprint covers the original
+repository's models/cycle_aggregator.py and models/heads.py, sprsound_labels.jsonl, the two cached E* files, the SPRSound
+features and ids, and the Part-10 intra-patient build. Tests (not hashed): tests/test_part11.py. Development-only (not used
+by any frozen step): probe_consumer_flip.py, probe_oracle_geometry.py.
+
+## Disclosures
+1. Designed after the Part-10 read and after two Part-11 drafts were dropped before any freeze (dropped/hf_timing,
+   dropped/circor_outcome; no outcome outside validation was computed for either). The final Part-10 review panel's main
+   significance objection was that Part 10 shows a narrow thing: with decoupled frame-level models, segmentation
+   annotation has almost no leverage, and ceiling analysis agrees (a small segmentation jump). Ceiling analysis (Ng,
+   Machine Learning Yearning ch. 53-56) substitutes a perfect upstream output and credits the step with the change; it says
+   nothing about how the downstream model was trained, and Nushi et al. (AAAI 2017) simulate only perfect fixes. Part 11
+   uses a segmenter whose annotation can be varied and asks (a) whether the credit depends on how the consumer was
+   trained, comparing two consumers of identical architecture, features and annotation that differ in training input,
+   in stopping epoch (E* 17 for sq; 26 for lrn and lrn1, Part 4's E* for its detector-trained mixture, on the same
+   30-epoch schedule) and in training seed, and (b) whether a segmentation learning curve attains the credit given to the
+   status-quo consumer.
+2. Closest prior evidence (this project). Part 4 (SPRSound test, read): the oracle-minus-detector gap was +0.152 for the
+   status-quo heads and +0.075 for heads trained on the detector's cycles (+0.084 for the search-trained mixture); a
+   geometry-only floor on the same test read 0.718 on annotated cycles, 0.657 on detector cycles, constant 0.695 (five
+   statistics, fitted on annotated cycles and read unchanged on detector cycles; Part 11's detector comparator is
+   refitted). Part 5 (FIT, out of patient, 1,561 recordings): status-quo heads 0.842 on annotated cycles and 0.712 on
+   detector cycles (gap 0.130); detector-trained heads 0.836 and 0.784 (gap 0.051); heads trained on jittered annotated
+   cycles, which never saw any detector or segmenter output, 0.828 and 0.758 (gap 0.070; +0.045 [+0.034, +0.058] over
+   the status-quo heads on detector cycles, about two thirds of the detector-trained heads' gain). So M1 is expected to
+   pass and M2's direction is expected, and M2 and M4 cannot attribute an effect to exposure to segmenter outputs
+   specifically: a training change without segmenter output recovered most of the gain in Part 5, and Part 11 runs no
+   such control. What they leave open: the detector cannot be improved by
+   annotation, so they could not ask whether a segmentation learning curve attains the credit; Part 10 could, but only for
+   decoupled composers. M2 here compares the consumers at a learned segmenter, M3 asks the attainability question, and
+   M4 compares retraining the consumer with improving the segmenter. The informative quantities are the sizes and the
+   margins of M2 to M4, not M1. M2 > 0 is the expected consequence of the design: lrn is scored on the segmenter whose
+   cross-fitted outputs it was trained on (and, unlike sq, trains half its batches on time-ordered cycles, disclosure
+   7), and sees annotated cycles in half of its batches. Because T is linear and all contrasts share the same records,
+   the paper reports M2 split exactly into lrn's gain on S_1/16 cycles, acc(lrn | S_1/16) - acc(sq | S_1/16) = M4 + Y,
+   and its loss on annotated cycles, acc(sq | annotated) - acc(lrn | annotated) = M2 - M4 - Y (five-seed rehearsal
+   without lrn1: +0.047 and +0.012), and the same contrast at S_1 (sq jump at S_1 minus acc(lrn | annotated) -
+   acc(lrn | S_1), a segmenter lrn was not trained on); these are point values derived from the frozen contrasts,
+   without intervals.
+3. Development before this text, all on VALIDATION. (a) Part 6 development (2026-10-07; Part 6 disclosure 3): dev_lseg.py
+   executed the status-quo and search-trained heads on a learned segmenter's cycles, and dev_cotrain.py trained heads on
+   the learned step's cross-fitted cycles (close to lrn1 here: an all-FIT tagger cross-fitted on FIT, with the
+   search-trained variant's E*) and dropped them (diagnosis 0.777 against 0.834 for search-trained heads on the
+   detector's cycles). (b) probe_consumer_flip.py (2 seeds): status-quo heads on
+   learned-segmenter cycles were flat across segmentation fractions while their annotated-cycle accuracy was about 0.10
+   higher; the same probe also executed Part 4's detector-trained heads on those cycles. (c) A first rehearsal (2 seeds,
+   stopped to add arms) gave annotated ceilings of +0.099 and +0.127, learning-curve changes (S_1/16 to S_1) of +0.005 and
+   -0.033, and lrn at S_1/16 minus sq at S_1 of +0.033 and +0.023. (d) probe_oracle_geometry.py: a geometry-only
+   classifier on the annotated units (no audio) read 0.754 against a majority class of 0.716; on the detector's units
+   0.716. (e) A second, five-seed rehearsal without lrn1 (M1 +0.112; learning-curve change +0.018, 16% of the jump; lrn
+   at S_1/16 minus sq at S_1 +0.029; the M2 contrast +0.059). (f) Two pre-freeze reviews (see the log). (g) The final
+   rehearsal whose numbers are below. Chosen after this evidence: the directions of all four tests; S_1/16 as the low segmenter
+   and as lrn's training segmenter; M4's comparison (lrn at S_1/16 against sq at S_1); the order of the fixed sequence;
+   the arms and readings added after the first rehearsal (sq on the detector's cycles, lrn on annotated cycles, both
+   geometry readings, copied from probe_oracle_geometry.py after it showed 0.754 against 0.716) and after the review
+   (lrn1, the M2 test, the geometry intervals); and M3's ratio. M3's ratio was 0.25 in the draft; after the five-seed
+   rehearsal (learning-curve share 16%, with three of five seeds above 25%; estimated power at 0.25 about 0.1) it was
+   raised to 0.5 before this freeze. That change favours a pass and is reported with the result, beside the point value
+   of the draft's contrast, Y - 0.25 x (sq jump at S_1), derived from the frozen contrasts and labelled as the draft's
+   threshold (no interval). The cross-fit
+   confirms on recordings disjoint from validation; disclosure 4 lists what is already known on them.
+4. Outcome pool: identical to Part 10 arena A1. Patient-held-out cross-fit over SPRSound 2022 FIT rows plus the
+   BioCAS-2022 intra-patient test rows of patients who are not validation patients (outer groups
+   g = md5('part10outer_<patient>') mod 5, run_alloc.outer_splits; about 1,880 labelled recordings per seed, about 320 of
+   them intra-patient). VALIDATION rows are never trained on or scored. Already computed on these recordings: (a) Part 10
+   scored all of them for its decoupled composers and read the unit F1 of the same segmenters S_f on them; (b) the
+   status-quo recipe was executed out of patient on the FIT rows twice, with other patient folds and training sets:
+   Part 1's cross-fitted outputs (annotated minus detector-cycle accuracy 0.133 on Part 1's training pool, FIT out of
+   fold plus VALIDATION, seed 42) and Part 5
+   (disclosure 2). So the ceiling arm of M1, the sq-on-detector reading and analogues of M2 and M4 with the detector
+   in place of a learned segmenter are already known on most of this pool. (c) The two cached stopping epochs (sq, and
+   Part 4's detector-trained variant, used by lrn and lrn1) were chosen by out-of-fold loss on FIT, which includes every
+   FIT outcome recording (one scalar per head). Never computed on any of these recordings: heads of this architecture
+   (status-quo or retrained) on learned-segmenter cycles, and heads retrained on learned-segmenter cycles; Part 10's
+   decoupled composers did consume these segmenters' outputs. The intra-patient rows were read only in
+   Part 10; the inter-patient test set read in Parts 1-6 and 9 is not in this pool.
+5. Segmenters are retrained with Part 10's calls (run_alloc.crossfit_models, joint=False, the same patient folds, nested
+   patient subsets and seed salts). tests/test_part11.py checks that the patient_folds, nested_subsets and crossfit_models
+   calls in run_misled.run_one have the same source text as those in run_alloc.train_grid, after removing the module prefix
+   and inlining salt = 10000 x g. The models are not loaded from Part 10's files and bitwise identity is not checked. The
+   retrained heads use Part 4's mixture (P_GOLD 0.5) and the cached E* of Part 4's detector-trained variant, which was
+   selected on that variant's mixture, not on lrn's; nothing is tuned here.
+6. Annotation accounting. sq, lrn and lrn1 are trained on the annotated cycles of every FIT_g recording in every state
+   (lrn's finding targets on segmenter cycles are also matched to that annotation); the fraction f varies only the
+   segmenter's training patients. "S_1/16 to S_1" therefore means giving the segmenter about 15 times more annotated
+   patients (nested_subsets keeps ceil(n/16) of the n FIT_g patients at f = 1/16) while the consumer is held fixed; it
+   is a learning curve over
+   annotation that is already in hand, not a purchase, and M4 compares two uses of the same annotation.
+7. Label geometry and inputs. The annotated units were drawn by annotators who heard each recording, so their number and
+   placement can carry record-label information that a segmenter trained on audio may not reproduce. The geometry
+   readings measure this on the pool; they are readings and cannot say how much of the ceiling jump this information
+   explains. The status-quo training (Parts 1-4, unchanged here) feeds annotated cycles in annotation-file order, which
+   is not time order in about 45% of training recordings (more often in abnormal ones, which have more events), so the
+   heads' positional phase bins are partly scrambled in training; every evaluation (annotated, detector or segmenter
+   cycles) sorts cycles by start time. This applies equally to sq's and to lrn's annotated batches, but lrn's and lrn1's
+   segmenter batches are pooled in time order with recomputed phase bins, as every evaluation is, while all of sq's
+   batches are in annotation-file order; part of any lrn advantage (M2's first part, M4) may come from this rather than
+   from the segmenter's outputs. The segmenter decodes
+   at most 16 units while the heads accept 24 annotated cycles; 2 of 1,698 FIT recordings have more than 16 annotated
+   units.
+8. Single dataset (SPRSound), one consumer architecture; generality is not claimed.
+
+## Design (per seed and outer group g; seeds 42, 123, 456, 789, 1234; groups 0-4)
+S_f: learned segmenters trained on a nested fraction f in {1/16, 1/8, 1/4, 1/2, 1} of FIT_g's patients (S_1 = all of
+  FIT_g); every S_f is also cross-fitted on FIT_g (5 patient folds).
+sq: status-quo heads (pv3.clf.train) on FIT_g's annotated cycles (the consumer a ceiling analysis of Parts 1-4 uses).
+lrn: the same architecture trained with the Part-4 mixture on FIT_g: each batch FIT_g's annotated cycles with probability
+  0.5, else the cross-fitted S_1/16 cycles. lrn1: the same with the cross-fitted S_1 cycles (readings only).
+Outcome: record-label accuracy on OUT_g's labelled recordings.
+
+## Hypotheses (fixed sequence at one-sided 0.025: each is tested only if the previous one rejected)
+M1 (premise): the ceiling-analysis jump replicates out of patient: acc(sq | annotated cycles) - acc(sq | S_1 cycles) > 0.
+M2 (consumer dependence, matched consumers at the same segmenter S_1/16):
+   [acc(sq | annotated) - acc(sq | S_1/16)] - [acc(lrn | annotated) - acc(lrn | S_1/16)] > 0.
+M3 (attainability for sq): the gain from the segmentation learning curve is less than half of the jump remaining at S_1
+   (M1's credit), equivalently less than one third of the jump at S_1/16:
+   [acc(sq | S_1) - acc(sq | S_1/16)] - 0.5 x [acc(sq | annotated) - acc(sq | S_1)] < 0.
+M4 (retrain the consumer or improve the segmenter): acc(lrn | S_1/16) - acc(sq | S_1) > 0.
+Statistic: for each of the 25 (seed, group) files, the mean over its labelled outcome recordings of the per-recording
+   paired contrast; T = the equal-weight mean of the 25 file means (outer groups weighted equally, not by size).
+   Bootstrap: seeds and patients resampled independently (crossed; one weight per patient shared across seeds and arms),
+   10,000 replicates; one-sided p = (1 + replicates on the null side of 0) / 10,001; intervals are the 2.5 and 97.5
+   percentiles.
+Guard (required for a pass): the intra-patient rows alone give a point estimate in the same direction. Pass = rejected
+   and guard. As coded, the sequence continues on rejection whether or not the guard held.
+Contrasts with intervals (readings): the sq jump at S_1/16 and at S_1; Y = acc(sq | S_1) - acc(sq | S_1/16); the lrn jump
+   at S_1/16; acc(lrn | S_1) - acc(lrn | S_1/16) (how heads trained on S_1/16 outputs respond to S_1 cycles);
+   acc(lrn1 | S_1) - acc(lrn | S_1/16) (the matched consumer's learning-curve gain); the lrn1 jump at S_1; the
+   geometry-only classifier on annotated units minus the same model class refitted and read on the detector's units, and
+   minus the majority class. Point readings: every arm's accuracy, segmenter unit F1 by f, counts.
+
+## Rehearsal results (validation: 211 labelled recordings, 40 patients; seeds [42, 123, 456, 789, 1234]; seeds and patients resampled, crossed; every rehearsal file was produced by the code hashed below)
+M1: +0.1118 [+0.0541, +0.1695], one-sided p 0.0002
+M2: +0.0588 [+0.0008, +0.1223], one-sided p 0.0250
+M3: -0.0379 [-0.0996, +0.0262], one-sided p 0.1300
+M4: +0.0294 [-0.0224, +0.0826], one-sided p 0.1332
+Contrasts: sq_jump_lo +0.1299 [+0.0777, +0.1825]; sq_jump_hi +0.1118 [+0.0545, +0.1670]; sq_curve +0.0180 [-0.0281, +0.0641]; lrn_jump_lo +0.0711 [+0.0209, +0.1291]; lrn_curve +0.0161 [-0.0218, +0.0615]; lrn1_vs_lrn +0.0114 [-0.0293, +0.0573]; lrn1_jump_hi +0.0635 [+0.0156, +0.1106]; geo_vs_det +0.0379 [-0.0057, +0.1022]; geo_vs_const +0.0379 [-0.0097, +0.1016].
+Readings: sq heads on S_f cycles (f = 1/16 ... 1) 0.742 0.755 0.756 0.765 0.760; on annotated cycles 0.872; on detector cycles 0.739; lrn heads on S_1/16 0.790, on S_1 0.806, on annotated cycles 0.861; lrn1 heads on S_1 0.801, on annotated cycles 0.864; geometry-only classifier on annotated units 0.754, on detector units (refitted) 0.716; majority class 0.716; segmenter unit F1 0.54 0.57 0.60 0.63 0.66; per-record discordance of the M3 learning-curve pair 0.18 and of the M4 pair 0.16.
+The cross-fit scores the labelled FIT recordings and the labelled intra-patient test recordings of non-validation patients (Part 10 arena A1; about nine times the validation count), so intervals should be narrower; the rehearsal effects are themselves uncertain.
+
+## Honest outcome statements, written in advance
+Incomplete run: if any frozen (seed, group) file cannot be produced after a logged crash fix, score_part11.py refuses,
+   nothing is scored, and the paper says Part 11 was not completed.
+M1 not rejected: the ceiling-analysis jump was not shown out of patient; Part 11 shows nothing further, and M2-M4 are
+   reported only as readings marked "not tested".
+M1 pass: ceiling analysis credits annotated segmentation with +X record accuracy for the status-quo heads (expected;
+   Parts 1, 4, 5).
+M2 pass: with the same architecture, features, annotation and segmenter, the credit was smaller by D [lo, hi] for heads
+   trained half on segmenter outputs (with that recipe's own stopping epoch) than for heads trained on annotated cycles;
+   the credit ceiling analysis gives a step depends on how its consumer was trained. The paper reports the split of D
+   (lrn's gain on S_1/16 cycles; its loss on annotated cycles) and the S_1 version as derived point values, says that the
+   direction was expected (Parts 4-5) and that a training change without segmenter output recovered most of the analogous
+   gain in Part 5, and presents the result as extending Parts 4-5 (fixed detector) to a learned segmenter.
+M2 not rejected: no evidence here that the credit depends on the consumer's training beyond Parts 4-5; the paper says so,
+   and M3 and M4 are readings marked "not tested".
+M3 pass: for the status-quo heads, giving the segmenter about 15 times more annotated patients (unit F1 a to b) changed
+   accuracy by Y [lo, hi], less than half of the jump still left at S_1 (M1 pass already says the jump remained at the
+   largest segmentation annotation this dataset allows). The paper reports that the ratio was raised from 0.25 to 0.5
+   after the rehearsal, with the draft's contrast as a derived point value.
+M3 not rejected: it was not shown that the learning-curve gain is less than half of the remaining jump; the paper reports
+   Y and the jump with their intervals and says the data do not settle it ("not shown to be small" is written if the 95%
+   interval of Y - 0.5 x jump lies wholly above 0, a reading).
+M4 pass: retraining the consumer (here on the outputs of the segmenter trained on 1/16 of the patients) beat feeding the
+   unchanged consumer a segmenter trained on about 15 times more annotated patients, by Z [lo, hi], with the same
+   annotation in hand; a retraining control without segmenter output was not run in Part 11 (Part 5 suggests it would
+   recover much of this).
+M4 not rejected or not tested: no such evidence; the paper does not recommend consumer retraining on this basis.
+Guard failure (a test rejects but the intra-patient point estimate is 0 or has the other sign): the test is reported as
+   rejected on the pooled recordings, without its pass wording and with the sentence "not seen on the intra-patient
+   recordings alone"; later tests in the sequence carry the same qualifier.
+Geometry readings: if the interval of the annotated-geometry classifier minus both comparators (refitted detector-geometry
+   classifier; majority class) lies above 0, the paper says the annotated boundaries carry record-label information
+   detectable from geometry alone, consistent with part of the jump being information no audio segmenter is guaranteed to
+   reproduce, and attributes no share of the jump to it; otherwise it says this classifier found no such information
+   beyond the comparators.
+Part 11 makes no claim about executed blame; its comparison with a constant rule is Part 10 S1.
+
+## Analysis plan
+p11_run.bat runs run_misled.py cf with the frozen seeds. The runner is refused unless this Part reads
+"# Part 11 (FROZEN YYYY-MM-DD HH:MM +-hhmm" with a stamp not in the future and with the code hash, constants sha256 and
+artifact fingerprint below, PV3_TEST=1, the seeds equal the frozen list, no SCORED marker exists and no STARTED_misled_cf
+marker exists; the ids and splits of the cross-fit dataset's FIT and VALIDATION rows are checked row for row, and their
+features on 64 evenly spaced rows, against the development dataset (check_fit_identity). Each (seed, group) file is written atomically and stamped with the hash; outcomes are saved,
+never printed. A second launch, or an existing file, refuses the run unless PV3_CRASHFIX=1, which re-runs only files that
+are missing, unreadable, stamped with another hash or incomplete (logged in the STARTED marker: each launch writes a
+line with the Part-10 helper hash, then a part11_hash line). Then score_part11.py once: refused unless
+frozen (code hash and constants sha256; the artifact fingerprint is checked by the runner); refuses if any frozen file is
+missing, carries another hash, lacks a key, has a wrong shape or holds a validation row, or if the outcome records differ
+between seeds; checks every file before writing the one-read marker, which records the sha256 of every outcome file (as
+does the summary); it may be re-run only under PV3_CRASHFIX=1 while part11_summary.json does not exist (each read appends
+to the marker). Then make_part11_tables.py. Nothing else is re-run.
+Part-11 hash: 0287d684f785
+Constants sha256: 16dbea22904538e507ced437c944bdb255862a9ef361af532a26550647ea4fd2
+Artifact fingerprint: 22e773a8f133
+
+## Log
+2026-10-08 (local session; times from the GPU-box logs, -0400): probe_consumer_flip.py before 21:41 (committed efcf47c);
+first rehearsal started about 21:44 (seeds 42, 123; stopped about 21:53 to add arms); probe_oracle_geometry.py about
+21:52; second rehearsal 21:53-22:12 (five seeds, without lrn1); pre-freeze review workflow wf_a8987fbe-056 (five
+reviewers, thirteen verifiers; freeze_ok false from all five; every verified issue is fixed above or disclosed);
+final rehearsal started 22:46 with the code hashed below; second review wf_a1241b2a-528 (design: freeze_ok true;
+consistency: freeze after text edits; all edits were made to this text only, no hashed file changed); this text.
+2026-10-08 23:13 -0400 (local session): Part 11 FROZEN; p11_run.bat launched after this commit.

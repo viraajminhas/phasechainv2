@@ -1,0 +1,56 @@
+{
+ "part": "13",
+ "title": "matched ceiling analysis, fresh population",
+ "hypotheses": [
+  {
+   "h": "QL",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "QH",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "GQL",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "GQH",
+   "tested": true,
+   "ok": true
+  },
+  {
+   "h": "M6",
+   "tested": true,
+   "ok": false
+  },
+  {
+   "h": "M2",
+   "tested": false,
+   "ok": false
+  },
+  {
+   "h": "M3",
+   "tested": false,
+   "ok": false
+  },
+  {
+   "h": "M1",
+   "tested": false,
+   "ok": false
+  },
+  {
+   "h": "M5",
+   "tested": false,
+   "ok": false
+  },
+  {
+   "h": "M4",
+   "tested": false,
+   "ok": false
+  }
+ ]
+}

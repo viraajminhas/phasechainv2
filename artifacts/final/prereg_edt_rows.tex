@@ -1,0 +1,11 @@
+% mode=test
+E1 & SPRSound diag.: search-trained$-$status-quo heads $\ge+0.05$, CI$>0$, 5/5 seeds, macro recall $\ge-0.02$ & +0.056 [+0.012, +0.101], seeds 4/5 $>0$, macro +0.029 [-0.034, +0.085] & $\times$ \\
+E2 & SPRSound diag. averaged over the 30 search candidates: search-trained$-$detector-trained heads $\ge+0.03$, CI$>0$, 5/5 seeds; detector cycles $\ge-0.03$ & +0.031 [+0.008, +0.055], seeds 4/5; detector -0.036 & $\times$ \\
+E3 & oracle cycles: search-trained$-$status-quo $\ge-0.03$ (lower $\ge-0.08$), diag. and findings F1, all data & +0.008/-0.008, -0.012/+0.013, -0.034/-0.043 & $\times$ \\
+E5 & search-trained heads: unguarded SC$-$detector diag. $\ge-0.03$ (lower $\ge-0.08$), all data & -0.001, +0.005, +0.004 & \checkmark \\
+E2b & SPRSound diag.: search-trained$-$detector-trained heads (reading) & -0.036 [-0.059, -0.014]: plain jackknifing beats the candidate family & -- \\
+E2c & SPRSound diag., detector cycles: search-trained$-$matched-jitter heads (reading) & -0.030 [-0.059, +0.002]: on the detector cycles matched boundary noise suffices; invariance over the search space needs the candidate family & -- \\
+E2d & SPRSound diag. over the 30 search candidates: search-trained$-$matched-jitter heads (reading) & -0.024 [-0.055, +0.012]: matched boundary noise gives the same invariance over the search space & -- \\
+E4 & SPRSound oracle$-$detector diag. gap, status-quo minus search-trained heads (reported) & +0.067 [+0.037, +0.100]; residual gap +0.084 & -- \\
+E6 & findings F1, guarded repair: search-trained$-$status-quo heads, SPRSound and CirCor (reported) & +0.015 [+0.008, +0.023], -0.020 [-0.026, -0.013] & -- \\
+E7 & SPRSound diag.: search-trained heads$-$fixed grid (reading) & +0.004 [-0.026, +0.034]: the diagnosis does not need cycles & -- \\

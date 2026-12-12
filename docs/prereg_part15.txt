@@ -1,0 +1,80 @@
+# Part 15 (FROZEN 2026-10-15 21:52 -0400): Consumer matching in a second clinical domain. ECG: beat detection, beat classification, and the window label.
+
+Code (all in the frozen hash below; the list is part15_gate.HASHED): ecg/prep.py (data build), ecg/models.py (detector,
+classifier, end-to-end baseline, presence), run_ecg15.py (runner), score_part15.py, make_part15_tables.py,
+make_part15_rehearsal.py, freeze_part15.py, part15_gate.py, p15_run.bat. Tests (not hashed): tests/test_part15.py. The
+artifact fingerprint covers the two built data files (ecg/ecg_mitdb.npz, ecg/ecg_svdb.npz).
+
+## Disclosures
+1. Designed on 2026-10-15 after Parts 10-13 were read and Parts 14 and 16 were frozen, to test consumer matching outside
+   respiratory sound, as a reviewer would ask. Data: PhysioNet's MIT-BIH Arrhythmia Database (mitdb; 48 records, 47
+   subjects, 360 Hz, Boston, 1975-79) and MIT-BIH Supraventricular Arrhythmia Database (svdb; 78 records, 128 Hz, chosen
+   for supraventricular ectopy), downloaded on 2026-10-15 with the author's approval; no model of this project had seen
+   them. The author has general knowledge of MIT-BIH as a benchmark.
+2. Build (ecg/prep.py): channel 0, resampled to 128 Hz, non-overlapping 30-s windows with at least 5 annotated beats,
+   z-scored per window; beat classes by the AAMI EC57 grouping (normal-type N, L, R, e, j and fusion F; supraventricular
+   A, a, J, S; ventricular V, E; unclassifiable and paced symbols counted as normal-type); MIT-BIH's paced records 102, 104,
+   107 and 217 excluded (AAMI EC57); records 201 and 202 one patient. Window label: none / supraventricular / ventricular /
+   both present, the same four-class structure as the lung labels. Counts are printed by the build and reported.
+3. Models (ecg/models.py; small 1-D CNNs, fixed epochs, not tuned): detector trained with BCE on frames within one frame
+   (31 ms) of an annotated R peak, decoded by local maxima above 0.5 at least 0.25 s apart, matched within 150 ms;
+   classifier on a 1-s segment plus five RR features from the beat list it is given; consumer: multinomial logistic
+   regression (C = 1) on [max P(S), max P(V), product]; end-to-end baseline: a 1-D CNN from the window to its label,
+   trained on window labels only. All were written before any rehearsal output was read and were smoke-tested on
+   synthetic signals only.
+4. Design as Parts 12-13: per direction (mit2sv, sv2mit), seed and target outer group g, source models trained on all
+   source windows; target models at 1/16 and all of FIT_g's patients, cross-fitted on FIT_g (5 patient folds; if a fold's
+   training subset is empty the whole subset is used, counted and reported); target VALIDATION = patients with
+   md5('part15val_<patient>') mod 100 < 20 (decisions; never outcomes); other patients in 5 groups by
+   md5('part15outer_<patient>') mod 5. Five seeds per direction.
+5. Development evidence before this text: the rehearsal below (VALIDATION patients only), and a post-hoc reading on
+   Parts 12-13 (2026-10-15): the over-credit gap measured on DEV predicted the matched-training gain on OUT across 100
+   files (r 0.894; a rule 'use the matched consumer if the DEV gap exceeds 0.02' gained +0.298 where it fired). Part 15
+   repeats it as a PRE-DECLARED READING (Spearman correlation over files with a 10,000-permutation p, and the rule against
+   always using the matched consumer); it cannot be rehearsed, since the rehearsal has no separate DEV.
+
+## Hypotheses (fixed sequence at one-sided 0.025 in the order QL, QH, E1, E2, E4, E3: each tested only if the previous one rejected)
+Statistic: per (direction, seed, group), the mean over outcome windows of the per-window contrast; equal weight over files
+   within a direction, then over the two directions. Bootstrap: 10,000 replicates, seeds and patients resampled within
+   each direction, crossed. Guard: every tested direction's point estimate on the hypothesised side (above -margin for QL, QH). The order and E3's
+   restriction to one direction were set from the rehearsal, before the freeze.
+QL: D* - C_own for the findings step in log-loss, ll(01) - ll(01r) at (src, src) > -0.02 nats.
+QH: C_perf - D* for the findings step in log-loss, ll(01r_own) - ll(00) at (src, src) > -0.02 nats.
+E1: matched training in accuracy: acc(00) - acc(01r_own) at (src, src) > 0 (the matched consumer against the consumer fitted
+   on annotated-finding presence, both on the deployed pipeline).
+E2: the matched rule decides right: acc(corner of its choice) - acc(other corner) > 0 (choice on DEV at (src, src)).
+E3: matched minus textbook choice > 0, tested from SVDB to MIT-BIH only: in the rehearsal the two rules always agreed from
+   MIT-BIH to SVDB (E3 exactly 0 there), while from SVDB to MIT-BIH the textbook rule named boundaries in one of three
+   files (its credit for labelling was -0.238 there: a false ceiling); the other direction and the mean of both are readings.
+E4: the pipeline with findings re-annotated on all target patients minus the end-to-end model on the target's window labels
+   > 0.
+
+## Rehearsal results (VALIDATION rows: {'mit2sv': 1080, 'sv2mit': 600} labelled recordings per dataset; seeds {'mit2sv': [42, 123, 456], 'sv2mit': [42, 123, 456]}; seeds and patients resampled, crossed; every rehearsal file was produced by run_ecg15.py and its imports exactly as hashed below; the scorer's test order and this text were completed after reading it)
+QL: +0.4276 [+0.3057, +0.5578], one-sided p 0.0002 (margin 0.02; mit2sv +0.4544, sv2mit +0.4008)
+QH: +0.5140 [+0.1741, +0.9347], one-sided p 0.0010 (margin 0.02; mit2sv +0.5990, sv2mit +0.4290)
+E1: +0.0768 [+0.0203, +0.1381], one-sided p 0.0022 (margin 0.00; mit2sv +0.0309, sv2mit +0.1228)
+E2: +0.1082 [+0.0394, +0.1920], one-sided p 0.0007 (margin 0.00; mit2sv +0.0941, sv2mit +0.1222)
+E4: +0.1316 [+0.0397, +0.2438], one-sided p 0.0017 (margin 0.00; mit2sv +0.1216, sv2mit +0.1417)
+E3: +0.0389 [+0.0000, +0.1389], one-sided p 0.2972 (margin 0.00; sv2mit +0.0389)
+Readings: acc_src +0.7465 [+0.6540, +0.8329] (mit2sv +0.6691, sv2mit +0.8239); acc_lab +0.8144 [+0.7311, +0.8839] (mit2sv +0.7704, sv2mit +0.8583); acc_seg +0.7062 [+0.6039, +0.8003] (mit2sv +0.6762, sv2mit +0.7361); acc_both +0.8119 [+0.7267, +0.8848] (mit2sv +0.7799, sv2mit +0.8439); acc_e2e +0.6827 [+0.5622, +0.7885] (mit2sv +0.6488, sv2mit +0.7167); gain_lab_full +0.0678 [+0.0165, +0.1275] (mit2sv +0.1012, sv2mit +0.0344); gain_seg_full -0.0403 [-0.1182, +0.0190] (mit2sv +0.0071, sv2mit -0.0878); credit_lab +0.1556 [+0.0278, +0.2719] (mit2sv +0.3306, sv2mit -0.0194); credit_seg +0.0181 [-0.0162, +0.0550] (mit2sv +0.0269, sv2mit +0.0094); credit_lab_refit +0.2531 [+0.1669, +0.3463] (mit2sv +0.3306, sv2mit +0.1756); credit_seg_refit +0.0210 [+0.0042, +0.0430] (mit2sv +0.0265, sv2mit +0.0156); cperf_lab +0.3299 [+0.2230, +0.4441] (mit2sv +0.3614, sv2mit +0.2983); BL +0.0975 [+0.0150, +0.2214] (mit2sv +0.0000, sv2mit +0.1950); BH +0.0768 [+0.0184, +0.1326] (mit2sv +0.0309, sv2mit +0.1228); realized_minus_fixed_lab -0.0877 [-0.1770, +0.0336] (mit2sv -0.2293, sv2mit +0.0539); both_minus_e2e +0.1292 [+0.0369, +0.2422] (mit2sv +0.1312, sv2mit +0.1272); src_minus_e2e +0.0638 [-0.0442, +0.1856] (mit2sv +0.0204, sv2mit +0.1072); abn_src +0.6466 [+0.5143, +0.7643] (mit2sv +0.5725, sv2mit +0.7207); abn_lab +0.7199 [+0.5847, +0.8405] (mit2sv +0.7088, sv2mit +0.7310); abn_e2e +0.6133 [+0.4752, +0.7437] (mit2sv +0.5419, sv2mit +0.6847).
+
+## Honest outcome statements, written in advance
+QL, QH pass: the lemma's bracket held in a second clinical domain in the trained loss. Not rejected: reported with size.
+E1 pass: matched training raised deployed accuracy on ECG. Not rejected: the paper says it was not shown in ECG.
+E2, E3 pass: the matched rule chose the step real re-annotation rewarded, and better than the textbook rule. Not rejected
+   (or not tested): reported as readings.
+E4 pass: with findings re-annotated the ECG pipeline beat an end-to-end model on window labels. Not rejected: said.
+Incomplete run: nothing is scored and the paper says so.
+
+## Analysis plan
+p15_run.bat runs run_ecg15.py cf for mit2sv and sv2mit with seeds 42, 123, 456, 789, 1234; refused unless frozen (code
+hash, constants sha256, artifact fingerprint), PV3_TEST=1, the frozen seeds, no SCORED marker and no STARTED marker (crash
+fix only under PV3_CRASHFIX=1). Then score_part15.py once (one-read marker with sha256 manifest; refuses if any file is
+missing, wrongly stamped or has wrong keys), then make_part15_tables.py.
+Part-15 hash: caa0b080ef0b
+Constants sha256: bd3b212e42e4f804d4b9f5c0712190fe0ac7b54aece24bdbf1c9e8d82a254307
+Artifact fingerprint: 704672533b36
+
+## Log
+2026-10-15 (local session): ECG data downloaded (approved), code written and smoke-tested on synthetic signals; this text.
+2026-10-15 21:52 -0400 (local session): Part 15 FROZEN; p15_run.bat launched after this commit.

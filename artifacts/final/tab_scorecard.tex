@@ -1,0 +1,17 @@
+\begin{tabular}{@{}clcl@{}}
+\toprule
+part & pre-registered test & passed & misses \\
+\midrule
+1 & evidence ladder, executed substitution & 7/10 & H5, H7, H10 \\
+2 & verify, then repair (metric corrected) & 4/4 & -- \\
+3 & search-consistent scorer, guard & 2/4 & M3, M5 \\
+4 & heads trained for their own repair & 2/5 & E1, E2, E3 \\
+5 & internal replication (training pool) & 2/3 & CF2 \\
+6 & PhaseChain (composed record label) & 4/5 & C4 \\
+7 & external replication (SPRSound 2023--25) & 2/4 & X1, X3 \\
+8 & PhaseChain on a fresh dataset (HF\_Lung) & 7/7 & -- \\
+9 & PhaseChain vs an untuned clip classifier & 3/3 & -- \\
+\midrule
+ & total & 33/45 & \\
+\bottomrule
+\end{tabular}
